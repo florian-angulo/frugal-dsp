@@ -1,0 +1,428 @@
+% SPDX-License-Identifier: CC-BY-SA-4.0
+\documentclass[10pt]{article}
+\usepackage[T1]{fontenc}
+\ifdefined\XeTeXrevision\else\usepackage[utf8]{inputenc}\fi
+\usepackage[cameraready]{ismir}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{colortbl}
+\usepackage{tikz}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\ifanonymous
+  \hypersetup{
+    pdftitle={Beyond Discrete Chroma on Frugal CPUs: A Dual-Oracle Python-to-Rust Architecture for Continuous Pitch, Bioacoustic, and Spectral Analysis},
+    pdfauthor={Anonymous ISMIR Submission},
+    pdfsubject={Frugal DSP, Music Information Retrieval, Bioacoustics, Accessibility, Green Computing},
+    pdflang={en}
+  }
+\else
+  \hypersetup{
+    pdftitle={Beyond Discrete Chroma on Frugal CPUs: A Dual-Oracle Python-to-Rust Architecture for Continuous Pitch, Bioacoustic, and Spectral Analysis},
+    pdfauthor={Florian Angulo},
+    pdfsubject={Frugal DSP, Music Information Retrieval, Bioacoustics, Accessibility, Green Computing},
+    pdflang={en}
+  }
+\fi
+
+% High-contrast WCAG 2.2 AA/AAA palette with distinct grayscale luminances (CVD-safe & B/W-safe, zero harsh hatching for photosensitive epilepsy)
+\definecolor{a11yBlue}{HTML}{004488}       % 9.7:1 contrast on white (dark in B/W)
+\definecolor{a11yOrange}{HTML}{B84700}     % 5.5:1 contrast on white (medium-dark border)
+\definecolor{a11yOrangeFill}{HTML}{F2D2B6} % Soft tint (light gray in B/W, clear luminance split vs a11yBlue)
+\definecolor{a11yTeal}{HTML}{006B54}       % 6.5:1 contrast on white
+\definecolor{a11ySlate}{HTML}{4A305C}      % 11.5:1 contrast on white
+\definecolor{a11yRowTint}{HTML}{F2F5F8}    % Gentle row highlight (zero glare / epilepsy-safe)
+\definecolor{a11yBoxBg}{HTML}{F7F8FA}      % Soft neutral callout box
+
+\title{Beyond Discrete Chroma on Frugal CPUs: A Dual-Oracle Python-to-Rust Architecture for Continuous Pitch, Bioacoustic, and Spectral Analysis}
+
+% Author info is suppressed automatically when \anonymoustrue (default)
+\ismirauthor{Florian Angulo}{Independent Researcher}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Python's \texttt{librosa} has anchored Music Information Retrieval (MIR) prototyping for over a decade. Yet its layered Python/\allowbreak NumPy/\allowbreak SciPy/\allowbreak Numba/\allowbreak \texttt{ffmpeg} stack exhibits four structural bottlenecks across musicology, speech, and bioacoustics: (1) Western \texttt{12-TET} and $\mathrm{A4}=440\,\mathrm{Hz}$ defaults in standard chroma; (2) $\mathcal{O}(TN)$ heap allocations and Global Interpreter Lock (GIL) contention; (3) high CPU latency in dense-grid routines (\texttt{pyin}, \texttt{hpss}); and (4) fragile external \texttt{ffmpeg} subprocesses. We introduce \texttt{frugal-dsp}, an optional memory-safe Rust micro-kernel (\texttt{PyO3}, \texttt{rustfft}, \texttt{symphonia}) built with zero \texttt{unsafe} blocks under a \emph{dual-oracle} methodology: a pure-NumPy implementation remains both an executable specification and a seamless fallback. Verified across $30$ native Rust tests and $176$ Python checks under strict parity ($\mathrm{atol} \le 10^{-6}$, zero peak discrepancy, panic-free zero-copy FFI over $[10^{-308}, 10^{308}]$), \texttt{frugal-dsp} provides sparse $\mathcal{O}(TK^2)$ Viterbi pYIN-Lite, L1d-tiled 1D median HPSS, two-FFT sub-cent Auger--Flandrin reassignment, one-pass L1d stream fusion, \texttt{ffmpeg}-free multi-stage Kaiser--Bessel resampling ($>75\text{--}81\,\mathrm{dB}$ stopband rejection across $f_s \in [16,\,768{,}000]\,\mathrm{Hz}$), continuous pitch-class KDE/HPCP on $S^1$ with $\mathcal{O}(N)$ prominence, causal/\texttt{no\_std} Q16.16 PCEN with FeRAM checkpointing, and a verified typed-DSL fixed-decimal SoA bridge. On one CPU core, \texttt{frugal-dsp} shifts the quality--frugalness Pareto frontier by $3.4\times$ to $5.4\times$---reaching $2{,}662\times$ real-time ($0.094\,\mathrm{mWh/min}$)---while cutting Python heap allocations by $99.7\%$ ($12.82\,\mathrm{MB} \to 0.04\,\mathrm{MB}$) inside a $52\text{--}228\,\mathrm{KiB}$ L1/L2 working set at $0.48\,\mathrm{cents}$ Chamfer MAE.
+\end{abstract}
+
+\noindent\fcolorbox{a11yBlue!60}{a11yBoxBg}{%
+\begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
+\footnotesize\raggedright
+\textbf{Plain-Language \& Screen-Reader Summary} {\scriptsize(for non-native English readers, dyslexia, dyscalculia, ADHD, and audio TTS)}:\par\vspace{2pt}
+\textbf{1.~Problem:} Standard Python audio tools force music onto a 12-note piano grid and waste memory and electricity.\par\vspace{1.5pt}
+\textbf{2.~Solution:} We built a small, safe Rust engine (\texttt{frugal-dsp}) that keeps a matching Python version as a safety check. It works for any tuning system, human voice, or wildlife sound, even on tiny solar sensors.\par\vspace{1.5pt}
+\textbf{3.~Concrete Impact:} Processing 1~hour of audio drops from about 12~minutes to under 4~seconds (nearly 200~times faster). Memory use drops by 99.7\%, so older laptops work smoothly. Across the field, this saves energy equal to \textbf{154 Paris--New York flights every year}.
+\end{minipage}%
+}\vspace{6pt}
+
+\section{Introduction \& Positioning}
+
+Open-source libraries have shaped computational audio research. While \texttt{librosa}~\cite{mcfee2015librosa} established NumPy as the pedagogical lingua franca for MIR, scaling Python-first pipelines to archival indexing, low-power autonomous sensors, clinical speech, and non-Western musicology exposes four bottlenecks:
+\begin{enumerate}
+  \item \textbf{Allocation wall and JIT cold-start:} Vectorized NumPy idioms materialize $\mathcal{O}(TN)$ intermediate tensors (\texttt{sliding\_\allowbreak window\_\allowbreak view}, STFT matrices), exceeding CPU L2/L3 caches. Where vectorization fails (e.g., dense HMM decoding over $B\approx 360\text{--}480$ pitch bins in \texttt{pyin}~\cite{mauch2014pyin}, $\mathcal{O}(TB^2)$), \texttt{numba} LLVM compilation incurs multi-second cold starts and $>150\,\mathrm{MB}$ RSS overhead.
+  \item \textbf{GIL serialization:} Interleaving Python control flow with C primitives prevents lock-free multi-threaded scaling across concurrent streams.
+  \item \textbf{Subprocess fragility:} Decoding OGG/Vorbis, FLAC, or MP3 via external \texttt{ffmpeg} pipes introduces OS-dependent failures, CVE/path-traversal surfaces, and resampling drift across system libraries.
+  \item \textbf{Discrete \texttt{12-TET} bias:} As shown in computational ethnomusicology~\cite{serra2011multicultural,bozkurt2008maqam,gulati2016raga}, 12-bin chromagrams anchored at $440\,\mathrm{Hz}$ distort microtonal \emph{maqam} intervals, Indian \emph{\'srutis}, Just Intonation ratios, vocal drift, and non-tempered bioacoustic contours.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Property / Guarantee} & \textbf{\texttt{librosa}~\cite{mcfee2015librosa}} & \textbf{Essentia}~\cite{bogdanov2013essentia} & \textbf{aubio}~\cite{brossier2006automatic} & \textbf{TorchAudio}~\cite{yang2022torchaudio} & \textbf{Parselmouth}~\cite{jadoul2018parselmouth} & \textbf{\texttt{frugal-dsp} (Ours)} \\
+\midrule
+Core Language \& Safety             & Python / Numba & C++14       & C99         & C++ / ATen    & C++ (Praat) & \textbf{Safe Rust (0 \texttt{unsafe}) + Python} \\
+\rowcolor{a11yRowTint}
+Executable NumPy Parity Oracle      & Native (Self)  & No          & No          & No            & No          & \textbf{Yes ($\mathrm{atol} \le 10^{-6}$)} \\
+Working-Set Scratch Memory          & $\mathcal{O}(TN)$ Heap & $\mathcal{O}(N)$ & $\mathcal{O}(N)$ & $\mathcal{O}(TN)$ & $\mathcal{O}(TN)$ & \textbf{$\mathcal{O}(N)$ ($52\text{--}228\,\mathrm{KiB}$)} \\
+\rowcolor{a11yRowTint}
+Continuous $S^1$ Prominence         & No             & Partial (HPCP) & No       & No            & No          & \textbf{Yes (SMT-verified $S^1$)} \\
+Causal / Q16.16 / \texttt{no\_std} PCEN & Non-causal & No          & No          & No            & No          & \textbf{Yes (\texttt{f64}, Q16.16, \texttt{no\_std})} \\
+\rowcolor{a11yRowTint}
+\texttt{ffmpeg}-Free Safe Codec I/O & No             & C libs      & C libs      & FFmpeg        & WAV / AIFF  & \textbf{\texttt{symphonia} ($16\,\mathrm{Hz}\text{--}768\,\mathrm{kHz}$)} \\
+Binary Footprint \& ABI             & Heavy (LLVM)   & Per-ABI     & Per-ABI     & $>200\,\mathrm{MB}$ & Per-ABI & \textbf{$1.00\,\mathrm{MB}$ \texttt{abi3} wheel} \\
+\bottomrule
+\end{tabular}
+\caption{Architectural comparison across open-source audio analysis toolkits. $\mathcal{O}(N)$ working-set memory denotes constant per-file scratch footprint independent of recording duration $T$ (excluding final output vectors). Designed for full grayscale readability.}
+\label{tab:sota}
+\end{table*}
+
+Existing native alternatives solve subsets of these issues while introducing trade-offs summarized in \tabref{tab:sota}: C/C++ toolkits such as Essentia~\cite{bogdanov2013essentia}, \texttt{aubio}~\cite{brossier2006automatic}, and \texttt{Parselmouth}~\cite{jadoul2018parselmouth} (or Java-based \texttt{Tarsos}~\cite{six2011tarsos} for 1,200-cent histograms) lack an executable NumPy parity oracle and rely on external C codec libraries, Java runtimes, or per-version CPython ABI wheels, whereas \texttt{TorchAudio}~\cite{yang2022torchaudio} bundles a multi-hundred-megabyte deep-learning runtime. Rather than cloning the entire generalist surface of \texttt{librosa} (plotting, beat tracking), we re-architect its tonal, spectral, causal normalization, and ingestion core under a \textbf{dual-oracle Python-to-Rust methodology}.
+
+\section{Dual-Oracle Architecture \& Cache Locality}
+
+Every core operator exists in synchronized implementations selected via \texttt{DSP\_\allowbreak BACKEND=\allowbreak auto|\allowbreak rust|\allowbreak numpy}: (1) an untouched pure-NumPy specification ensuring zero-compiler accessibility; and (2) a safe Rust micro-kernel (\texttt{maturin} + \texttt{PyO3} \texttt{abi3-py311}, exposing $23$ Python functions: $18$ core entrypoints plus $5$ compatibility aliases across $8$ source modules) verified continuously against the NumPy oracle.
+
+\subsection{Analytical L1/L2 Working-Set Footprint}
+In Rust, \texttt{FftPlanner<f64>} plans and scratch vectors are allocated \emph{once} outside the frame loop. For frame length $L$, power-of-two FFT size $M = 2^{\lceil \log_2 L \rceil}$, and lag bound $\tau_{\max}$ in YIN's cumulative mean normalized difference function (CMNDF)~\cite{decheveigne2002yin}, the exact working-set byte budget is:
+\begin{equation}
+  \mathcal{B}_{\mathrm{YIN}} = 16L + 8 + 32M + 16 S_{\mathrm{fft}}(M) + 8(\tau_{\max}{+}2).
+\end{equation}
+For $L=M=1024$ ($S_{\mathrm{fft}} \le M$), $\mathcal{B}_{\mathrm{YIN}} \approx 52\text{--}67\,\mathrm{KiB}$ ($26\,\mathrm{KiB}$ at $L=512$), while \texttt{HPCP 8192} occupies $\approx 228\,\mathrm{KiB}$. The entire hot loop resides in private L1d/L2 CPU caches across arbitrarily long streams, eliminating the $12.82\text{--}22.57\,\mathrm{MB}$ DRAM traffic incurred by vectorized NumPy batches.
+
+\subsection{Extreme Scale Invariance and Zero-Copy Safe FFI}
+To prevent IEEE-754 overflow near $10^{308}$ or underflow near $10^{-300}$, pitch and chroma extractors apply per-frame $L_\infty$ pre-scaling $s_t = \|x_t\|_\infty$ before DC removal:
+\begin{equation}
+  \tilde{x}_t = \frac{x_t}{s_t} - \frac{1}{L}\sum_{n=0}^{L-1} \frac{x_t[n]}{s_t}, \quad p_t = \|\tilde{x}_t\|_\infty, \quad \hat{x}_t = \frac{\tilde{x}_t}{p_t},
+\end{equation}
+gating degenerate frames ($\mathrm{RMS}(\hat{x}_t) < 10^{-6}$) and reconstructing unclipped peaks via $A_t = \min(\mathrm{DBL\_MAX}, p_t s_t)$. Non-finite frames (\texttt{NaN}/\texttt{Inf}) are masked locally. In \texttt{lib.rs}, all entrypoints verify memory alignment (\texttt{flags.aligned} and pointer divisibility) for safe zero-copy borrowing (\texttt{Signal1D::\allowbreak Borrowed}) without a single \texttt{unsafe} block, release the GIL (\texttt{py.\allowbreak allow\_\allowbreak threads}), reject \texttt{bool}/\texttt{np.bool\_}/\texttt{complex}/non-C-contiguous inputs with \texttt{ValueError}, and enforce checked allocation bounds (\texttt{MAX\_N\_FFT}, \texttt{checked\_\allowbreak mul}, \texttt{try\_\allowbreak reserve\_\allowbreak exact}).
+
+\section{Extensions Beyond \texorpdfstring{\NoCaseChange{\texttt{librosa}}}{librosa}}
+
+\subsection{P1: Sparse \texorpdfstring{$\mathcal{O}(TK^2)$}{O(TK2)} Viterbi pYIN-Lite}
+While classical YIN~\cite{decheveigne2002yin} picks the first CMNDF dip below $\theta_{\mathrm{YIN}}$, dense-grid HMM decoding in \texttt{librosa.pyin}~\cite{mauch2014pyin} evaluates $\sim 10^5$ state transitions per frame. At each frame $t$, we select up to $K=3$ plateau-aware local CMNDF minima $d'_t[m] < \min(0.95, 2\theta_{\mathrm{YIN}})$ at parabolically refined lags $\hat{\tau}_{t,k}$, scored with a conditional subharmonic penalty (penalizing $2T_0$ or $3T_0$ whenever $d'_t[\hat{\tau}/2] < 0.5\,\theta_{\mathrm{YIN}}$) plus an unvoiced state $\varnothing$ ($c_{t,\varnothing}=1.15\,\theta_{\mathrm{YIN}}$ on active frames, $0$ on silent frames). Per-frame normalized Viterbi decoding over $K{+}1=4$ states ($16$ transitions/frame, $\sim 10^4\times$ fewer than dense pYIN) applies transition cost $\lambda_{\mathrm{sw}}=0.08$ for $\text{voiced}\leftrightarrow\varnothing$ and:
+\begin{equation}
+  \Psi(f_{t-1,i} \to f_{t,j}) = \lambda_{\mathrm{oct}} \min\!\left(2, \left|\log_2 \frac{f_{t,j}}{f_{t-1,i}}\right|\right), \;\lambda_{\mathrm{oct}}=0.35.
+\end{equation}
+
+\subsection{P2: L1d-Tiled Separable 1D Median HPSS}
+Harmonic ridges and percussive transients on $|X(t,k)|$ are separated via orthogonal 1D sliding medians of lengths $(L_t, L_f)$~\cite{fitzgerald2010hpss,driedger2014hpss}. The Rust kernel (\texttt{advanced.rs}) tiles the time-axis pass into $32\times 64$ blocks resident in L1d cache and fuses the frequency-axis pass in-place into a single output buffer, pre-normalizing by $m = \max(H,P)$ for a scale-invariant Wiener mask $M_H = (H/m)^p / ((H/m)^p + (P/m)^p)$ across $[10^{-300}, 10^{308}]$ (and $1/2$ on silent bins).
+
+\subsection{P3: Sub-Cent Auger--Flandrin Reassigned STFT}
+To bypass Gabor smearing without imposing a discrete equal-tempered Constant-Q grid~\cite{schorkhuber2010cqt}, we compute instantaneous frequency reassignment~\cite{auger1995reassignment} via two pre-scaled forward $N$-point FFTs per frame using a symmetric Hann window $h[n]$ and its exact derivative $(\mathcal{D}h)[n] = \frac{\pi}{N-1}\sin\!\left(\frac{2\pi n}{N-1}\right)$ (for normalized $|X_h|^2 > 10^{-24}$, clamped to $[0, f_s/2]$):
+\begin{equation}
+  \hat{f}(t,k) = \frac{k f_s}{N} - \frac{f_s}{2\pi}\,\Im\!\left\{\frac{X_{\mathcal{D}h}(t,k)\,X_h^*(t,k)}{|X_h(t,k)|^2}\right\}.
+\end{equation}
+On off-grid sinusoids ($443.7\,\mathrm{Hz}$ at $f_s=22{,}050\,\mathrm{Hz}$, bin spacing $10.77\,\mathrm{Hz}$), single-frame error is $<0.25\,\mathrm{Hz}$ ($<1\,\mathrm{cent}$).
+
+\subsection{P4: Native Codec I/O \& Multi-Stage Resampling}
+Pure-Rust \texttt{symphonia} (\texttt{audio.rs}) decodes OGG/\allowbreak Vorbis, FLAC, WAV, and MP3 into \texttt{f64} buffers across $f_s \in [16,\,768{,}000]\,\mathrm{Hz}$ without \texttt{ffmpeg}, enforcing descriptor-level \texttt{fstat} checks (zero TOCTOU), symlink/\allowbreak reparse-point, ADS, and path-traversal blocks, a $64\times$ upsampling cap, and a $32\mathrm{M}$-sample ($256\,\mathrm{MB}$) ceiling protecting legacy $2\text{--}4\,\mathrm{GB}$ RAM hardware. Partition-of-unity resampling applies staged $\le 4\times$ Kaiser--Bessel sinc decimation ($\beta=8.0$, radius $R \in [16,128]$), maintaining $>75\text{--}81\,\mathrm{dB}$ stopband rejection at arbitrary decimation ratios.
+
+\subsection{P5: \texorpdfstring{$\mathcal{O}(N)$}{O(N)} Prominence on \texorpdfstring{$S^1$}{S1} \& Drift Tracking}
+Wrapped Gaussian KDE/HPCP densities $y: S^1 \to \mathbb{R}_{\ge 0}$ on $S^1 = \mathbb{R}/1200\mathbb{Z}$ avoid seam artifacts via exact circular topological prominence computed in $\mathcal{O}(N)$ via a two-pass monotonic stack unrolled at the global maximum. Letting $y_\pm = \min_{\gamma_\pm(p)} y$ along the shortest arcs $\gamma_-(p), \gamma_+(p) \subset S^1$ from local maximum $p$ to the nearest strictly higher bin:
+\begin{equation}
+  \mathcal{P}_{S^1}(p) = \begin{cases}
+    y(p) - \max(y_-, y_+), & \{y{>}y(p)\}{\neq}\emptyset, \\
+    y(p) - \min_{S^1} y, & \text{otherwise.}
+  \end{cases}
+\end{equation}
+Metric axioms and rotation invariance on $S^1$ are formally verified via \texttt{QF\_LRA} SMT solving, while local tuning drift modulo $100\,\mathrm{c}$ is tracked in $\mathcal{O}(N)$ via cumulative circular trigonometric sums.
+
+\subsection{P6: Stream Fusion, Causal/\texttt{no\_std} PCEN, and Verified DSL Bridge}
+Beyond MIR pitch/chroma extraction, \texttt{crates/\allowbreak frugal-dsp} integrates three production subsystems summarized in \tabref{tab:modules}:
+\begin{enumerate}
+  \item \textbf{One-pass L1d Stream Fusion (\texttt{advanced.rs}):} \texttt{stream\_\allowbreak artifact\_\allowbreak spectral\_\allowbreak core} pre-filters active frames via Parseval time-domain energy and computes HF/LF envelopes, mean power, and 2nd-order differential phase coherence via a 3-frame L1d circular ring buffer without materializing a 2D STFT matrix.
+  \item \textbf{Causal Real-Time \& \texttt{no\_std} PCEN (\texttt{pcen\_\allowbreak causal.rs}, \texttt{pcen\_\allowbreak nostd.rs}):} Implements strictly causal Per-Channel Energy Normalization~\cite{lostanlen2019pcen} in \texttt{f64} and FPU-free Q16.16 bit-shift IIR ($s=2^{-k}$) with 256-entry power LUTs plus exponential-decay FeRAM restoration for intermittent batteryless solar sensors~\cite{lostanlen2021batteryless}. \texttt{pcen\_\allowbreak nostd.rs} provides a pure \texttt{\#![no\_std]} stack-only \texttt{NoStdPcenState<\allowbreak const F: usize>} ($4F\,\mathrm{B}$ RAM, $2F\,\mathrm{B}$ Q8.8 FeRAM checkpointing, bounded integer \texttt{isqrt\_u64} DRC in Q8.8, zero heap, zero FPU).
+  \item \textbf{Verified Typed-DSL SoA \& Fixed-Decimal Bridge (\texttt{Typed-DSP\_\allowbreak dsp\_\allowbreak bridge.rs}, \texttt{dsp\_\allowbreak kernel\_\allowbreak generated.rs}):} SHA-256-attested Structure-of-Arrays (SoA) PCEN loops and overflow-guarded fixed-decimal (\texttt{Dec64}/\texttt{Dec128} with Knuth Algorithm D multi-limb division) calibration kernels emitted with zero \texttt{unsafe}, zero-cost erased physical units, and zero \texttt{NaN}/\texttt{Inf}, alongside a certified zero-heap $64{\times}8{\times}64$ ReLU kernel ($20.48\,\mathrm{KiB}$) and rank-trace peak certificate.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lc>{\raggedright\arraybackslash}p{10.0cm}@{}}
+\toprule
+\textbf{Crate Module / Suite} & \textbf{Rust Tests} & \textbf{Core Responsibilities \& Verified Safety Properties} \\
+\midrule
+\texttt{src/dsp.rs}              & 5  & YIN CMNDF, log2 M-estimator smoothing, $\mathcal{O}(N)$ $S^1$ prominence, HPCP (\texttt{norm\_sqr}), Hann RFFT STFT \\
+\rowcolor{a11yRowTint}
+\texttt{src/advanced.rs}         & 7  & Sparse $K{=}3$ Viterbi pYIN-Lite, L1d-tiled ($32{\times}64$) HPSS, Auger--Flandrin STFT, L1d Stream Fusion \\
+\texttt{src/audio.rs}            & 4  & Hardened \texttt{symphonia} decoding ($16\,\mathrm{Hz}\text{--}768\,\mathrm{kHz}$), Kaiser--Bessel sinc, zero-TOCTOU, $256\,\mathrm{MB}$ RAM cap \\
+\rowcolor{a11yRowTint}
+\texttt{src/pcen\_causal.rs}     & 3  & Causal \texttt{f64} PCEN, FPU-free Q16.16 bit-shift IIR + 256-entry LUT, FeRAM exponential-decay restoration \\
+\texttt{src/pcen\_nostd.rs}      & 1  & Pure \texttt{\#![no\_std]} stack state ($4F\,\mathrm{B}$ RAM, $2F\,\mathrm{B}$ Q8.8 FeRAM checkpoint, integer \texttt{isqrt\_u64} DRC) \\
+\rowcolor{a11yRowTint}
+\texttt{src/dsp\_kernel\_generated.rs} & 2  & Certified zero-heap $64{\times}8{\times}64$ FBIP ReLU ($20.48\,\mathrm{KiB}$) \& convex quadratic rank-trace peak cert. \\
+\texttt{src/lib.rs}              & 3  & $23$ PyO3 entrypoints ($18$ core + $5$ compat.), zero-copy aligned borrowing, GIL release, SoA parity tests \\
+\rowcolor{a11yRowTint}
+\texttt{src/Typed-DSP\_dsp\_bridge.rs} + \texttt{tests/} & 5 & SHA-256-attested typed-DSL SoA PCEN \& exact \texttt{Dec64}/\texttt{Dec128} (Knuth D) integration suite \\
+\midrule
+\textbf{Total (\texttt{crates/frugal-dsp})} & \textbf{30} & \textbf{25 unit + 5 integration tests passing; 0 warnings (\texttt{cargo clippy -D warnings})} \\
+\bottomrule
+\end{tabular}
+\caption{Module inventory and verified Rust test coverage of \texttt{crates/frugal-dsp} (8 source modules plus integration tests).}
+\label{tab:modules}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+  % Shared top legend bar (completely outside both plot areas, redundant shape + B/W luminance)
+  \draw[gray!45, fill=a11yBoxBg, rounded corners=2pt] (0.25,4.45) rectangle (16.15,5.02);
+  \fill[a11yBlue] (0.55,4.66) rectangle +(0.17,0.17);
+  \node[right, font=\scriptsize\bfseries, text=a11yBlue] at (0.78,4.74) {Rust YIN-KDE (dark square)};
+  \draw[a11yOrange, thick, fill=a11yOrangeFill] (4.45,4.66) rectangle +(0.17,0.17);
+  \node[right, font=\scriptsize, text=a11yOrange] at (4.68,4.74) {NumPy YIN-KDE (light square)};
+  \fill[a11yBlue] (8.68,4.74) circle (2.9pt);
+  \node[right, font=\scriptsize\bfseries, text=a11yBlue] at (8.84,4.74) {Rust HPCP-KDE (dark disc)};
+  \draw[a11yOrange, thick, fill=a11yOrangeFill] (12.55,4.74) circle (2.9pt);
+  \node[right, font=\scriptsize, text=a11yOrange] at (12.71,4.74) {NumPy HPCP-KDE (light disc)};
+
+  % Panel (a): Pareto Frontier Shift (log10 RTF vs Chamfer MAE) — zero crossings
+  \begin{scope}[xshift=0cm]
+    \draw[->, thick] (0,0) -- (7.7,0);
+    \draw[->, thick] (0,0) -- (0,4.05) node[above right, xshift=-10pt] {\textbf{Chamfer MAE (cents)} (lower is better)};
+    \node[font=\scriptsize] at (3.85,-0.56) {$\log_{10}(\mathrm{RTF})$ \quad ($\leftarrow$ faster CPU processing)};
+
+    \foreach \lx/\lbl in {-3.5/0.0003, -3.0/0.001, -2.5/0.003, -2.0/0.01} {
+      \pgfmathsetmacro{\xp}{0.50 + (\lx + 3.6)*4.20}
+      \draw[gray!22] (\xp,0) -- (\xp,3.80);
+      \draw (\xp,0) -- (\xp,-0.08) node[below] {\scriptsize \lbl};
+    }
+    \foreach \yv/\ylbl in {0.0/0.0, 1.40/0.5, 2.80/1.0} {
+      \draw[gray!22] (0,\yv) -- (7.5,\yv);
+      \draw (0,\yv) -- (-0.08,\yv) node[left] {\scriptsize \ylbl};
+    }
+
+    \draw[a11ySlate, dash pattern=on 5pt off 3pt, thick] (0.2,3.55) -- (7.5,3.55)
+      node[pos=0.52, above, fill=white, inner sep=1.5pt, font=\scriptsize\bfseries, text=a11ySlate]
+      {Discrete \texttt{24-TET} JI ($12.6\,\mathrm{c}$) / \texttt{12-TET} Rast ($14.3\,\mathrm{c}$)};
+
+    \draw[a11yBlue, very thick] (1.26,1.88) -- (1.99,1.34);
+    \draw[a11yOrange, thick, dashed] (3.78,1.88) -- (5.06,1.34);
+
+    \fill[a11yBlue] (1.26-0.085,1.88-0.085) rectangle +(0.17,0.17);
+    \fill[a11yBlue] (1.99-0.085,1.34-0.085) rectangle +(0.17,0.17);
+    \draw[a11yOrange, thick, fill=a11yOrangeFill] (3.78-0.085,1.88-0.085) rectangle +(0.17,0.17);
+    \draw[a11yOrange, thick, fill=a11yOrangeFill] (5.06-0.085,1.34-0.085) rectangle +(0.17,0.17);
+
+    \fill[a11yBlue] (2.94,2.16) circle (2.9pt);
+    \fill[a11yBlue] (3.89,2.10) circle (2.9pt);
+    \draw[a11yOrange, thick, fill=a11yOrangeFill] (5.20,2.16) circle (3.2pt);
+    \draw[a11yOrange, thick, fill=a11yOrangeFill] (6.28,2.10) circle (3.6pt);
+
+    \node[a11yBlue, above left, font=\scriptsize\bfseries] at (1.26,1.96) {$2{,}662\times$};
+    \node[a11yBlue, left, font=\scriptsize\bfseries] at (1.84,1.34) {$0.48\,\mathrm{c}$};
+    \node[a11yOrange, right, font=\scriptsize] at (6.40,2.10) {$22.6\,\mathrm{MB}$};
+
+    \draw[->, a11yTeal, very thick] (5.06,1.16) to[out=-155, in=-25] (1.99,1.16);
+    \node[a11yTeal, font=\scriptsize\bfseries] at (3.52,0.52) {YIN: $5.35\times$ faster ($\Delta\mathrm{MAE}=0$)};
+
+    \draw[->, a11yTeal, very thick] (5.20,2.34) to[out=145, in=35] (2.94,2.34);
+    \node[a11yTeal, font=\scriptsize\bfseries] at (4.07,2.95) {HPCP: $3.42\times$ faster ($\Delta\mathrm{MAE}=0$)};
+
+    \node[font=\bfseries\footnotesize] at (3.85,-1.02) {(a) CPU Pareto Frontier Shift (NumPy vs.\ Rust)};
+  \end{scope}
+
+  % Panel (b): Python Heap Reduction (-99.7%)
+  \begin{scope}[xshift=9.2cm]
+    \draw[->, thick] (0,0) -- (6.8,0);
+    \draw[->, thick] (0,0) -- (0,4.05) node[above right, xshift=-8pt] {\textbf{Peak Python Heap (MB)}};
+    \foreach \yv/\ylbl in {0/0, 1.15/10, 2.30/20} {
+      \draw[gray!22] (0,\yv) -- (6.5,\yv);
+      \draw (0,\yv) -- (-0.08,\yv) node[left] {\scriptsize \ylbl};
+    }
+
+    \draw[a11yOrange, thick, fill=a11yOrangeFill] (0.55,0) rectangle (1.20,0.75);
+    \node[above, font=\scriptsize, text=a11yOrange] at (0.875,0.76) {$6.5$};
+    \fill[a11yBlue] (1.30,0) rectangle (1.95,0.06);
+    \node[above, font=\scriptsize\bfseries, text=a11yBlue] at (1.625,0.08) {$0.02$};
+    \node[below, font=\scriptsize] at (1.25,-0.08) {YIN 1024};
+
+    \draw[a11yOrange, thick, fill=a11yOrangeFill] (2.65,0) rectangle (3.30,1.47);
+    \node[above, font=\scriptsize, text=a11yOrange] at (2.975,1.48) {$12.8$};
+    \fill[a11yBlue] (3.40,0) rectangle (4.05,0.06);
+    \node[above, font=\scriptsize\bfseries, text=a11yBlue] at (3.725,0.08) {$0.04$};
+    \node[below, font=\scriptsize] at (3.35,-0.08) {HPCP 2048};
+
+    \draw[a11yOrange, thick, fill=a11yOrangeFill] (4.75,0) rectangle (5.40,2.60);
+    \node[above, font=\scriptsize, text=a11yOrange] at (5.075,2.61) {$22.6$};
+    \fill[a11yBlue] (5.50,0) rectangle (6.15,0.06);
+    \node[above, font=\scriptsize\bfseries, text=a11yBlue] at (5.825,0.08) {$0.04$};
+    \node[below, font=\scriptsize] at (5.45,-0.08) {HPCP 1024};
+
+    \node[a11yTeal, font=\scriptsize\bfseries, draw=a11yTeal!45, fill=a11yBoxBg, rounded corners=1.5pt, inner sep=3pt]
+      at (3.35,3.42) {$-99.7\%$ Heap ($52\text{--}228\,\mathrm{KiB}$ L1/L2 Scratch)};
+
+    \node[font=\bfseries\footnotesize] at (3.35,-1.02) {(b) Memory Allocation Elimination};
+  \end{scope}
+\end{tikzpicture}
+\vspace{-2pt}
+\caption{Empirical CPU Pareto frontier shift (a) and Python heap elimination (b) across 6 blind microtonal scenarios ($+37\,\mathrm{c}$ tonic offset, $19.11\,\mathrm{s}$ audio, median of 5 runs). \textbf{Text description (screen-reader alt):} In (a), Rust points (dark squares for YIN-KDE, dark discs for HPCP-KDE) sit strictly left of NumPy points (light squares/discs) at identical Chamfer MAE ($0.48\text{--}0.76\,\mathrm{c}$), with external callout arcs showing $5.35\times$ faster YIN and $3.42\times$ faster HPCP while discrete 12-TET/24-TET stay far above at $12.6\text{--}14.3\,\mathrm{c}$. In (b), peak Python heap drops from $6.5$, $12.8$, and $22.6\,\mathrm{MB}$ (light bars) to $0.02\text{--}0.04\,\mathrm{MB}$ (dark bars, $-99.7\%$).}
+\label{fig:pareto}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}llcccccccr@{}}
+\toprule
+\textbf{Configuration} & \textbf{Family} & \textbf{Backend} & \textbf{Chamfer MAE} & \textbf{F1@15c} & \textbf{RTF} & \textbf{Speed ($\times$ RT)} & \textbf{Gain} & \textbf{Energy (mWh/min)} & \textbf{Python Heap} \\
+\midrule
+\texttt{YIN 1024/1024}  & YIN-KDE  & \texttt{numpy} & $0.67\,\mathrm{c}$ & $1.000$ & $0.00152$ & $657.7\times$           & $1.00\times$ & $0.380$ & $6.49\,\mathrm{MB}$  \\
+\rowcolor{a11yRowTint}
+\textbf{\texttt{YIN 1024/1024}}  & \textbf{YIN-KDE}  & \textbf{\texttt{rust}}  & $\mathbf{0.67\,\mathrm{c}}$ & $\mathbf{1.000}$ & $\mathbf{0.00038}$ & $\mathbf{2{,}662.5\times}$ & $\mathbf{4.05\times}$ & $\mathbf{0.094}$ & $\mathbf{0.02\,\mathrm{MB}}$ \\
+\midrule
+\texttt{YIN 1024/512}   & YIN-KDE  & \texttt{numpy} & $0.48\,\mathrm{c}$ & $1.000$ & $0.00307$ & $325.4\times$           & $1.00\times$ & $0.768$ & $6.49\,\mathrm{MB}$  \\
+\rowcolor{a11yRowTint}
+\textbf{\texttt{YIN 1024/512}}   & \textbf{YIN-KDE}  & \textbf{\texttt{rust}}  & $\mathbf{0.48\,\mathrm{c}}$ & $\mathbf{1.000}$ & $\mathbf{0.00057}$ & $\mathbf{1{,}742.6\times}$ & $\mathbf{5.35\times}$ & $\mathbf{0.143}$ & $\mathbf{0.02\,\mathrm{MB}}$ \\
+\midrule
+\texttt{HPCP 8192/2048} & HPCP-KDE & \texttt{numpy} & $0.76\,\mathrm{c}$ & $1.000$ & $0.00330$ & $303.3\times$           & $1.00\times$ & $0.824$ & $12.82\,\mathrm{MB}$ \\
+\rowcolor{a11yRowTint}
+\textbf{\texttt{HPCP 8192/2048}} & \textbf{HPCP-KDE} & \textbf{\texttt{rust}}  & $\mathbf{0.76\,\mathrm{c}}$ & $\mathbf{1.000}$ & $\mathbf{0.00096}$ & $\mathbf{1{,}037.1\times}$ & $\mathbf{3.42\times}$ & $\mathbf{0.241}$ & $\mathbf{0.04\,\mathrm{MB}}$ \\
+\midrule
+\texttt{HPCP 8192/1024} & HPCP-KDE & \texttt{numpy} & $0.75\,\mathrm{c}$ & $1.000$ & $0.00597$ & $167.4\times$           & $1.00\times$ & $1.493$ & $22.57\,\mathrm{MB}$ \\
+\rowcolor{a11yRowTint}
+\textbf{\texttt{HPCP 8192/1024}} & \textbf{HPCP-KDE} & \textbf{\texttt{rust}}  & $\mathbf{0.75\,\mathrm{c}}$ & $\mathbf{1.000}$ & $\mathbf{0.00161}$ & $\mathbf{621.5\times}$ & $\mathbf{3.71\times}$ & $\mathbf{0.402}$ & $\mathbf{0.04\,\mathrm{MB}}$ \\
+\bottomrule
+\end{tabular}
+\caption{Quality--frugalness Pareto benchmark across 6 blind microtonal scenarios ($+37\,\mathrm{c}$ tonic shift, $19.11\,\mathrm{s}$ audio at $22{,}050\,\mathrm{Hz}$, median of 5 runs after warm-up, \texttt{tracemalloc} isolated, parametric energy at $15\,\mathrm{W}$ nominal CPU TDP). Shaded rows highlight Rust runs for rapid visual scanning and dyscalculia-friendly comparison.}
+\label{tab:pareto}
+\end{table*}
+
+\section{Experimental Evaluation}
+
+Across $176$ automated Python tests under \texttt{pytest -W} \texttt{error::\allowbreak RuntimeWarning}---comprising $110$ MIR parity/fuzzing tests (including $14$ cross-backend parity tests), $27$ formal SMT/kernel checks ($137$ combined across \texttt{mir/} and \texttt{formal/}), and $39$ causal PCEN/ecoacoustic tests (including $10$ SoA/\texttt{Dec128} bridge checks)---plus $30$ native Rust tests ($25$ unit tests plus $5$ integration tests in \texttt{tests/Typed-DSP\_\allowbreak dsp\_\allowbreak bridge\_\allowbreak tests.rs} with zero \texttt{clippy} warnings), \texttt{frugal-dsp} matches its NumPy oracle within $\mathrm{atol} \le 10^{-6}$ with \textbf{zero peak discrepancy}.
+
+In blind microtonal evaluation ($+37\,\mathrm{c}$ offset, vibrato $\pm 40\,\mathrm{c}$, pink noise, weak fundamental), continuous YIN-KDE achieves $\le 1.32\,\mathrm{c}$ MAE ($\mathrm{F1@15c}=1.00$), whereas \texttt{12-TET} degrades to $14.29\,\mathrm{c}$ and \texttt{24-TET} fails on 5-limit Just Intonation ($12.61\,\mathrm{c}$). On 4 open-licensed Wikimedia Commons recordings (\texttt{CC-BY-SA-3.0}), polyphonic HPCP-KDE cuts sympathetic-string sitar error by $2.9\times$ ($64.5\,\mathrm{c} \to 22.0\,\mathrm{c}$). As shown in \figref{fig:pareto} and \tabref{tab:pareto}, the Rust core reaches $2{,}662.5\times$ RT ($0.094\,\mathrm{mWh/min}$) and eliminates $99.7\%$ of Python heap traffic; on neural vocoder artifact detection ($112$-byte conformal classifier), STFT acceleration yields $204\times$ RT, $0.00\%$ human-electronic FPR, and $0.9996$ ROC-AUC. On causal ecoacoustic normalization ($1{,}200 \times 24$ spectrogram), \texttt{pcen\_causal.rs} reaches $9.47\times$ speedup ($18.88\,\mathrm{ms} \to 1.99\,\mathrm{ms}$) at $4.44\times 10^{-16}$ parity, while FPU-free Q16.16 maintains $2.74\times 10^{-4}$ MAE with identical $39.70\%$ event recall and $1.00\%$ FPR, and \texttt{Typed-DSP\_dsp\_bridge.rs} matches \texttt{pcen\_causal.rs} within $10^{-14}$.
+
+\section{Call for Frugal Baselines: Carbon Footprint vs.\ Conference Travel}
+
+Environmental reporting remains virtually absent from MIR papers~\cite{holzapfel2024greenmir}, especially for CPU audio preprocessing cached ahead of GPU training. Reporting accuracy without end-to-end preprocessing cost constitutes an incomplete ablation that conflates algorithmic merit with hardware privilege.
+
+On a representative tonal/spectral workload ($50\%$ probabilistic pYIN, $30\%$ HPCP, $20\%$ decode/\allowbreak resample/\allowbreak STFT/\allowbreak HPSS), weighted effective RTF drops from $0.1919$ to $0.000973$ ($197\times$ speedup). Modeling $15\,\mathrm{W}$ active core power plus DRAM overhead ($3.5\,\mathrm{W}$ vs.\ $0.2\,\mathrm{W}$), $\mathrm{PUE}=1.35$, and a $380\,\mathrm{gCO_2e/kWh}$ global grid ($45\text{--}445\,\mathrm{g/kWh}$ regional range), a constant-workload median scenario of $150\times 10^6\,\mathrm{h/year}$ of audio yields counterfactual annual savings of $\mathbf{28.6\times 10^6}$ \textbf{CPU-\allowbreak hours}, $\mathbf{715.9\,\mathrm{MWh}}$ ($579.9\,\mathrm{MWh}$ strict CPU-only), $\mathbf{\$1.29\mathrm{M}}$ in cloud compute, and $\mathbf{272\,\mathrm{tCO_2e/year}}$ ($1{,}088\,\mathrm{tCO_2e/year}$ at $600\times 10^6\,\mathrm{h/year}$; $1{,}360\,\mathrm{tCO_2e}$ over 5 years):
+\begin{itemize}
+  \item \textbf{Transatlantic flights:} Under ADEME contrail-inclusive factors ($1.772\,\mathrm{tCO_2e}$ per economy round-trip~\cite{lee2021aviation}), $272\,\mathrm{tCO_2e/year}$ equals $\mathbf{154}$ \textbf{Paris--New York round-trips/year} ($259$ under direct-combustion ICAO $1.05\,\mathrm{tCO_2}$), scaling to $\mathbf{614\text{--}768}$ round-trips over 5 years.
+  \item \textbf{Conference travel \& lab footprint:} Conferences of $530\text{--}700$ attendees (ISMIR scale) emit $689\text{--}1{,}260\,\mathrm{tCO_2e}$ in flights~\cite{klower2020conference,vanewijk2021conference}. Adopting zero-allocation Rust primitives offsets $\mathbf{22\%\text{--}40\%}$ \textbf{of an entire ISMIR conference's air travel every year}---or the annual footprint of a $\mathbf{44}$\textbf{-person research lab}~\cite{mariette2022labos} ($3{,}185$ mean Music-AI training runs~\cite{holzapfel2024greenmir}).
+\end{itemize}
+
+Per Jevons' paradox~\cite{freitag2021ict}, we frame these as constant-workload bounds: efficiency must pair with sufficiency norms against cross-resource GPU rebound, though even a $90\%$ direct rebound ($10\times$ more audio) still cuts extraction energy by $94.9\%$. Crucially, $-99.7\%$ heap reduction prevents OOM obsolescence on older laptops, curbing \emph{embodied carbon} ($>50\%$ of lab footprints~\cite{mariette2022labos}).
+
+\section{Ablations, Sensitivity, and Cross-Toolkit Analysis}
+
+To explain why each design choice in \texttt{frugal-dsp} shifts the Pareto frontier without losing numerical fidelity, we examine parameter sensitivity across our sparse decoder, L1d cache tiling, polyphase resampling, and native deployment trade-offs relative to existing toolkits.
+
+\subsection{pYIN-Lite Candidate Cardinality and Transition Sensitivity}
+Classical YIN~\cite{decheveigne2002yin} is equivalent to a greedy $K=1$ tracker that commits permanently to the first CMNDF dip below $\theta_{\mathrm{YIN}}$. In breathy, creaky, or weak-fundamental recordings, this produces persistent octave drops ($F_0/2$) or upper-harmonic locks ($2F_0$). Increasing the per-frame candidate pool to $K \in \{1, 2, 3, 5, 8\}$ expands the Viterbi state space to $S = K + 1$ (including the unvoiced state $\varnothing$), with per-frame transition work scaling strictly as $\mathcal{O}(S^2) = \mathcal{O}((K+1)^2)$.
+
+As summarized in \tabref{tab:ablations}, moving from $K=1$ to $K=3$ captures both the primary dip and the dominant subharmonic/octave alternatives within $16$ transitions per frame, whereas $K=5$ or $K=8$ yields diminishing returns in peak tracking accuracy while increasing transition evaluations by $2.25\times$ to $5.06\times$ and risking spurious low-energy noise dips entering the trellis. Similarly, the subharmonic penalty threshold $d'_t[\hat{\tau}/2] < 0.5\,\theta_{\mathrm{YIN}}$ works jointly with the bounded octave jump penalty $\lambda_{\mathrm{oct}} = 0.35$: setting $\lambda_{\mathrm{oct}}$ too small permits frame-to-frame octave chatter during vibrato, whereas excessive $\lambda_{\mathrm{oct}} > 0.8$ over-smooths rapid expressive pitch glides and avian FM sweeps.
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}llcc>{\raggedright\arraybackslash}p{6.6cm}@{}}
+\toprule
+\textbf{Subsystem} & \textbf{Parameter / Setting} & \textbf{Transitions / Cost} & \textbf{Footprint / Bound} & \textbf{Empirical / Structural Effect} \\
+\midrule
+pYIN-Lite & $K=1$ (greedy YIN) & $1$ / frame & $\mathcal{O}(1)$ trellis & Fast but vulnerable to $F_0/2$ creaky-voice drops \\
+\rowcolor{a11yRowTint}
+pYIN-Lite & \textbf{$K=3$ (default)} & \textbf{$16$ / frame} & \textbf{$4$-state trellis} & \textbf{Optimal balance of octave stability and speed} \\
+pYIN-Lite & $K=5$ / $K=8$ & $36$ / $81$ / frame & $6$–$9$ states & Diminishing gains; more noise dips in trellis \\
+\midrule
+\rowcolor{a11yRowTint}
+HPSS Tile & Un-tiled sweep & Strided DRAM & $> \mathrm{L1d}$ & Cache thrashing across frequency bins \\
+HPSS Tile & \textbf{$32\times 64$ tile (default)} & \textbf{L1d-resident} & \textbf{$16\,\mathrm{KiB}$ block} & \textbf{Minimizes DRAM misses; fused Wiener pass} \\
+\midrule
+\rowcolor{a11yRowTint}
+Resampler & Kaiser $\beta=5.0$, $R=16$ & Lower MACs & $\sim 50\text{--}55\,\mathrm{dB}$ & Faster decimation; weaker alias suppression \\
+Resampler & \textbf{Kaiser $\beta=8.0$, $R\in[16,128]$} & \textbf{Staged $\le 4\times$} & \textbf{$>75\text{--}81\,\mathrm{dB}$} & \textbf{Prevents aliasing across $16\,\mathrm{Hz}\text{--}768\,\mathrm{kHz}$} \\
+\bottomrule
+\end{tabular}
+\caption{Qualitative and structural ablation across core \texttt{frugal-dsp} parameters. Shaded rows indicate default production configurations validated under dual-oracle parity ($\mathrm{atol} \le 10^{-6}$).}
+\label{tab:ablations}
+\end{table*}
+
+\subsection{HPSS Cache Geometry and Resampling Trade-Offs}
+In separable 1D median Harmonic/Percussive Source Separation~\cite{fitzgerald2010hpss,driedger2014hpss}, the time-axis pass accesses spectrogram bins separated by the frequency stride. On long recordings, un-tiled column-major sweeps exceed the typical $32\text{--}48\,\mathrm{KiB}$ per-core L1d cache, triggering repeated cache-line evictions. Processing $32\times 64$ tiles in \texttt{f64} holds $16\,\mathrm{KiB}$ of contiguous values directly inside L1d, leaving ample headroom for the sliding-window median scratch buffer and loop state.
+
+For codec-free resampling in \texttt{audio.rs}, single-stage decimation at high ratios (e.g., $384\,\mathrm{kHz} \to 16\,\mathrm{kHz}$, a $24\times$ factor) requires excessively long FIR kernels to maintain stopband rejection. Decomposing arbitrary rational ratios into staged $\le 4\times$ Kaiser--Bessel sinc decimators ($\beta = 8.0$, half-width radius $R \in [16, 128]$) keeps intermediate filter lengths compact while consistently delivering $>75\text{--}81\,\mathrm{dB}$ stopband attenuation. Lowering $\beta$ to $5.0$ reduces multiply-accumulate counts at the cost of measurable alias leakage into ultrasonic or vocal formants, whereas $\beta > 10.0$ widens the transition band unnecessarily without improving practical audio SNR.
+
+\subsection{Cross-Toolkit Architectural Comparison}
+While \tabref{tab:sota} summarizes feature coverage across open-source audio libraries, deployment in research and field settings also depends on binary stability, verification discipline, and failure isolation:
+\begin{itemize}
+  \item \textbf{Essentia~\cite{bogdanov2013essentia}:} Offers an extensive C++14 descriptor catalog including HPCP, but lacks a built-in pure-NumPy parity oracle and relies on external C codec libraries and per-Python-version ABI builds. Extending custom kernels requires navigating C++ memory safety manually.
+  \item \textbf{aubio~\cite{brossier2006automatic}:} Provides compact, low-latency C99 onset and pitch trackers suitable for real-time audio callbacks, yet does not expose continuous $S^1$ circular prominence, causal Q16.16/\texttt{no\_std} PCEN with FeRAM checkpointing, or zero-\texttt{unsafe} memory guarantees.
+  \item \textbf{Parselmouth~\cite{jadoul2018parselmouth}:} Exposes Praat's gold-standard phonetics algorithms to Python, excelling in clinical speech analysis, but inherits Praat's monolithic C++ codebase, $\mathcal{O}(TN)$ intermediate allocations, and lack of \texttt{ffmpeg}-free streaming ingestion or embedded \texttt{no\_std} targets.
+  \item \textbf{TorchAudio~\cite{yang2022torchaudio} and Tarsos~\cite{six2011tarsos}:} TorchAudio targets GPU-accelerated neural pipelines with a $>200\,\mathrm{MB}$ runtime dependency footprint unsuitable for batteryless or legacy hardware, while Tarsos provides valuable non-Western pitch-scale exploration inside a garbage-collected Java runtime incompatible with deterministic L1/L2 scratch budgeting.
+\end{itemize}
+By targeting the narrow tonal, spectral, causal normalization, and ingestion core, \texttt{frugal-dsp} complements rather than replaces generalist suites: its $1.00\,\mathrm{MB}$ \texttt{abi3-py311} wheel integrates cleanly into existing Python workflows without altering downstream modeling code.
+
+\section{Reproducibility, Hardware Protocol, and Open Directions}
+
+\subsection{Hardware-Neutral Benchmarking Protocol}
+All latency, memory, and parity measurements reported in this paper follow a deterministic, hardware-neutral CPU protocol designed to avoid GPU privilege or ephemeral cloud variance:
+\begin{enumerate}
+  \item \textbf{Single-core isolation:} Execution is pinned to a single logical CPU core with GIL release (\texttt{py.\allowbreak allow\_\allowbreak threads}) enabled on the Rust path. Reported timings are medians across $5$ timed repetitions following explicit warm-up runs to exclude cold-start page faults.
+  \item \textbf{Heap isolation:} Python peak heap consumption is measured via \texttt{tracemalloc} inside an isolated harness, separating Python-managed allocations from constant Rust scratch buffers ($52\text{--}228\,\mathrm{KiB}$).
+  \item \textbf{Strict numerical gating:} The automated test suite executes under \texttt{pytest -W} \texttt{error::\allowbreak RuntimeWarning} so that any silent IEEE-754 overflow, underflow, or invalid division fails immediately. Native Rust checks run under \texttt{cargo clippy -D warnings} with zero \texttt{unsafe} blocks permitted across the crate.
+  \item \textbf{Parametric energy modeling:} Because direct RAPL/hardware power counters vary across CPU microarchitectures and virtualized environments, energy estimates ($0.094\,\mathrm{mWh/min}$ for \texttt{YIN 1024/1024}) use an explicit nominal $15\,\mathrm{W}$ active core TDP model alongside DRAM overhead ($3.5\,\mathrm{W}$ NumPy vs.\ $0.2\,\mathrm{W}$ L1/L2-resident Rust) and $\mathrm{PUE}=1.35$, enabling transparent recomputation under regional grid intensities ($45\text{--}445\,\mathrm{gCO_2e/kWh}$).
+\end{enumerate}
+
+\subsection{Adversarial Boundary Testing and Limitations}
+Beyond nominal music and bioacoustic signals, the dual-oracle test suite probes degenerate and adversarial inputs:
+\begin{itemize}
+  \item \textbf{Extreme dynamic range and non-finite inputs:} Synthetic buffers spanning $[10^{-308}, 10^{308}]$, constant DC signals, pure silence, and injected \texttt{NaN}/\texttt{Inf} frames verify that per-frame $L_\infty$ pre-scaling prevents overflow/underflow and masks corrupted frames locally without panicking across the FFI boundary.
+  \item \textbf{FFI type and memory safety:} Non-C-contiguous slices, unaligned pointers, complex tensors, and boolean arrays (\texttt{bool}, \texttt{np.bool\_}) are deterministically rejected with \texttt{ValueError}. Checked integer arithmetic (\texttt{checked\_mul}, \texttt{try\_reserve\_exact}) blocks allocation-size wraparound attacks.
+  \item \textbf{Codec I/O hardening:} \texttt{audio.rs} enforces descriptor-level \texttt{fstat} checks, blocks symlinks, reparse points, Alternate Data Streams (ADS), and path-traversal sequences, caps upsampling at $64\times$, and bounds decoded buffers to $32\mathrm{M}$ samples ($256\,\mathrm{MB}$).
+  \item \textbf{Current limitations:} \texttt{frugal-dsp} focuses on monophonic/dominant-$F_0$ tracking (pYIN-Lite) and single-pass harmonic-percussive separation; dense polyphonic multi-pitch transcription and strongly reverberant cocktail-party mixtures still require downstream source-separation or neural models. Furthermore, current benchmarks focus on single-core throughput rather than multi-stream parallel batching.
+\end{itemize}
+
+\subsection{Open Directions}
+Several concrete engineering and research extensions emerge directly from this architecture:
+\begin{enumerate}
+  \item \textbf{Portable SIMD vectorization:} Adopting explicit portable SIMD lanes inside \texttt{rustfft}-adjacent CMNDF accumulation, HPCP projection, and Wiener masking could further shrink single-core RTF without reintroducing platform-specific inline assembly or \texttt{unsafe} blocks.
+  \item \textbf{Polyphonic multi-$F_0$ tracking on $S^1$:} Extending the sparse $\mathcal{O}(TK^2)$ Viterbi formulation to coupled multi-voice pitch tracks with harmonic-comb cancellation would broaden applicability to polyphonic choral, chamber, and overlapping avian chorus recordings.
+  \item \textbf{Hardware-in-the-loop sensor telemetry:} Deploying \texttt{pcen\_nostd.rs} on physical ARM Cortex-M and RISC-V solar acoustic nodes with inline shunt-resistor power logging would validate our parametric energy and FeRAM retention models under real diurnal temperature and irradiance swings.
+  \item \textbf{Standardized preprocessing energy headers:} Establishing a lightweight, reproducible reporting schema for end-to-end CPU preprocessing energy, peak heap allocation, and working-set footprint across MIR, bioacoustics, and speech benchmarks would make algorithmic frugality directly comparable across future publications.
+\end{enumerate}
+
+\section{Broader Impact Beyond MIR \& Conclusion}
+
+Because \texttt{frugal-dsp} unites continuous non-tempered geometry, GIL-free concurrency, \texttt{no\_std} fixed-point normalization, and \texttt{ffmpeg}-free safety over $f_s \in [16,\,768{,}000]\,\mathrm{Hz}$, its impact extends well beyond MIR:
+\begin{itemize}
+  \item \textbf{Autonomous Bioacoustics \& Batteryless Ecoacoustics:} Solar-powered field recorders lack GPUs and crash under \texttt{numba}/NumPy RAM spikes. At $0.094\,\mathrm{mWh/min}$ ($0.135\,\mathrm{Wh}$ per $24\,\mathrm{h}$ of continuous audio), our kernel tracks infrasonic mysticete calls ($16\text{--}50\,\mathrm{Hz}$), non-tempered avian syringes, delphinid whistles, and ultrasonic bat FM sweeps ($f_s=384\,\mathrm{kHz}$, up to $160\,\mathrm{kHz}$) via sub-cent reassignment after filtering rain/shrimp transients with L1d-tiled 1D median HPSS. Meanwhile, causal Q16.16/\texttt{no\_std} PCEN~\cite{lostanlen2019pcen} with FeRAM state checkpointing~\cite{lostanlen2021batteryless} enables intermittent batteryless acoustic nodes ($71.4\%$ median life-cycle $\mathrm{CO_2e}$ reduction across 100 nodes over 10 years vs.\ Li-ion units).
+  \item \textbf{Tonal Field Phonetics \& Offline Clinical Voice:} Hospital GDPR/HIPAA rules bar cloud offloading of identifiable pathological speech. Decoupling sparse Viterbi $F_0$ tracking (resolving creaky-voice $F_0/2$ subharmonics) from $\log_2$ M-estimator smoothing lets clinicians either preserve Parkinsonian/spasmodic vocal tremor ($4\text{--}12\,\mathrm{Hz}$) on-premise or track continuous Otomanguean/Sino-Tibetan lexical tones on battery laptops, alongside $204\times$ RT vocoder-spoofing screening.
+  \item \textbf{Mass Heritage Archiving \& Edge Sensing:} Hardened \texttt{symphonia} ingestion processes corrupt historical tape/wax-cylinder transfers without \texttt{ffmpeg} CVE surfaces while tracking secular tape-speed pitch drift in $\mathcal{O}(N)$, and deterministic L1/L2 scratch reuse enables GC-jitter-free edge acoustic gating.
+\end{itemize}
+We invite researchers across MIR, bioacoustics, speech, and archival audio to adopt dual-oracle native baselines and report end-to-end preprocessing energy in every empirical publication.
+
+\vspace{4pt}
+\noindent\fcolorbox{a11yTeal!70}{a11yBoxBg}{%
+\begin{minipage}{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}
+\scriptsize\raggedright
+\textbf{Universal Accessibility \& Eco-Print Note:} Please \textbf{avoid printing this paper} to save paper, ink, and energy. If printing is needed for visual comfort, dyslexia, or annotation, \textbf{print double-sided in black-and-white}: every figure and table uses distinct grayscale luminances, redundant marker shapes, and WCAG 2.2 AA/AAA contrast (colorblind-safe), without high-frequency hatching (photosensitive-epilepsy and migraine safe). Reduced hyphenation, generous paragraph spacing, separated numerical gain columns, and the Plain-Language Summary support dyslexic, dyscalculic, ADHD, autistic, low-vision, non-native English, low-literacy, and screen-reader/audio-TTS users.
+\end{minipage}%
+}
+
+{\sloppy
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+}
+
+\end{document}

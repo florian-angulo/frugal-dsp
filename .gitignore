@@ -1,0 +1,17 @@
+target/
+dist/
+build/
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyd
+*.so
+*.dll
+*.dylib
+*.whl
+*.pdb
+*.lib
+*.exp
+
+paper/*.log
+paper/*.blg

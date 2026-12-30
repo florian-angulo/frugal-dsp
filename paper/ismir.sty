@@ -1,0 +1,106 @@
+% SPDX-License-Identifier: CC-BY-SA-4.0
+% Clean-room ISMIR two-column conference layout style for Tectonic / LaTeX2e
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{ismir}[2026/11/30 Clean-room ISMIR two-column style with double-blind support]
+
+% Double-blind mode is enabled by default (\anonymoustrue).
+% Switch to camera-ready via \anonymousfalse or \usepackage[cameraready]{ismir}.
+\newif\ifanonymous
+\anonymoustrue
+\DeclareOption{anonymous}{\anonymoustrue}
+\DeclareOption{cameraready}{\anonymousfalse}
+\ProcessOptions\relax
+
+% Official ISMIR A4 geometry: 21.0 x 29.7 cm, printable area 17.2 x 25.2 cm, two 8.2 cm columns
+\RequirePackage[a4paper, top=20mm, bottom=25mm, left=19mm, right=19mm, columnsep=8mm]{geometry}
+\RequirePackage{mathptmx}
+\RequirePackage[scaled=0.90]{helvet}
+\RequirePackage{courier}
+\RequirePackage[hyphens]{url}
+\RequirePackage{cite}
+\RequirePackage{textcase}
+\RequirePackage{titlesec}
+\RequirePackage[font={normalsize},labelfont=bf,labelsep=period,skip=6pt,justification=justified,singlelinecheck=true]{caption}
+
+\pagestyle{empty}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{2pt plus 0.5pt minus 0.5pt}
+\setlength{\emergencystretch}{3em}
+\linespread{1.02}
+\hyphenpenalty=200
+\exhyphenpenalty=200
+\widowpenalty=10000
+\clubpenalty=10000
+
+\renewcommand{\refname}{References}
+
+\titleformat{\section}
+  {\normalfont\fontsize{10}{12}\bfseries\centering}
+  {\thesection.}{0.5em}{\MakeTextUppercase}
+\titleformat{name=\section,numberless}
+  {\normalfont\fontsize{10}{12}\bfseries\centering}
+  {}{0pt}{\MakeTextUppercase}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 1pt}{4pt plus 1pt}
+
+\titleformat{\subsection}
+  {\normalfont\fontsize{10}{12}\bfseries}
+  {\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{8pt plus 1.5pt minus 1pt}{3pt plus 0.5pt}
+
+\titleformat{\subsubsection}
+  {\normalfont\fontsize{10}{12}\itshape}
+  {\thesubsubsection}{0.5em}{}
+\titlespacing*{\subsubsection}{0pt}{6pt plus 1pt minus 0.5pt}{2pt plus 0.5pt}
+
+\newcommand{\ismirauthor}[2]{%
+  \gdef\@ismirauthorname{#1}%
+  \gdef\@ismirauthoraffil{#2}%
+}
+\gdef\@ismirauthorname{Anonymous ISMIR Submission}
+\gdef\@ismirauthoraffil{}
+
+\newcommand{\ismiracks}[1]{%
+  \ifanonymous\else
+    \section*{Acknowledgments}
+    #1
+  \fi
+}
+
+\providecommand{\figref}[1]{Figure~\ref{#1}}
+\providecommand{\tabref}[1]{Table~\ref{#1}}
+\providecommand{\secref}[1]{Section~\ref{#1}}
+
+\renewcommand{\maketitle}{%
+  \twocolumn[%
+    \begin{@twocolumnfalse}
+      \begin{center}
+        \vspace*{1mm}
+        {\fontsize{14}{17}\bfseries\MakeUppercase{\@title}\par}
+        \vspace{11pt}
+        \ifanonymous
+          {\fontsize{11}{13}\bfseries Anonymous ISMIR Submission \par}
+          \vspace{3pt}
+          {\fontsize{10}{12}\normalfont\itshape Double-blind review submission \par}
+        \else
+          {\fontsize{11}{13}\bfseries \@ismirauthorname \par}
+          \vspace{3pt}
+          {\fontsize{10}{12}\normalfont \@ismirauthoraffil \par}
+        \fi
+        \vspace{14pt}
+      \end{center}
+    \end{@twocolumnfalse}
+  ]%
+  \thispagestyle{empty}%
+}
+
+\renewenvironment{abstract}{%
+  \begin{center}
+    {\fontsize{10}{12}\bfseries ABSTRACT}
+  \end{center}
+  \vspace{-4pt}%
+  \par\noindent\begingroup\fontsize{9}{11}\selectfont\ignorespaces
+}{%
+  \par\endgroup\vspace{6pt}%
+}
+
+\endinput

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "frugal-dsp"
+version = "0.1.1"
+description = "Zero-allocation Rust/PyO3 audio & microtonal MIR primitives"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Collectif frugal-dsp", email = "collectif@frugal-dsp-recherche.org" }]
+dependencies = ["numpy>=1.26"]
+
+[project.urls]
+Repository = "https://codeberg.org/collectif-frugal-dsp/frugal-dsp"
+
+[tool.maturin]
+features = ["extension-module"]
+module-name = "frugal_dsp"

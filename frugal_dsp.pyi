@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Type stubs for `frugal_dsp` native Rust/PyO3 extension."""
+from __future__ import annotations
+
+import numpy as np
+from numpy.typing import NDArray
+
+type RealArray1D = (
+    NDArray[np.float64] | NDArray[np.float32] | NDArray[np.int64] | NDArray[np.int32]
+)
+
+def decode_audio_mono(path: str, target_sr: int | None = 22050) -> NDArray[np.float64]: ...
+def track_f0_cmndf_rs(
+    signal: RealArray1D,
+    sr: int,
+    frame_length: int | None = 2048,
+    hop_length: int | None = 512,
+    fmin_hz: float | None = 65.0,
+    fmax_hz: float | None = 1200.0,
+    yin_threshold: float | None = 0.15,
+) -> tuple[NDArray[np.float64], NDArray[np.bool_]]: ...
+def track_f0_pyin_viterbi_rs(
+    signal: RealArray1D,
+    sr: int,
+    frame_length: int | None = 2048,
+    hop_length: int | None = 512,
+    fmin_hz: float | None = 65.0,
+    fmax_hz: float | None = 1200.0,
+    yin_threshold: float | None = 0.15,
+) -> tuple[NDArray[np.float64], NDArray[np.bool_]]: ...
+def smooth_f0_median_rs(
+    f0_hz: RealArray1D,
+    voiced_mask: NDArray[np.bool_],
+    window_frames: int | None = 9,
+    max_jump_cents: float | None = 80.0,
+) -> NDArray[np.float64]: ...
+def circular_local_maxima_prominence_rs(
+    density: RealArray1D,
+) -> list[tuple[float, int, int, float, float]]: ...
+def compute_hpcp_counts_rs(
+    signal: RealArray1D,
+    sr: int,
+    ref_hz: float | None = 220.0,
+    n_fft: int | None = 8192,
+    hop_length: int | None = 1024,
+    fmin_hz: float | None = 80.0,
+    fmax_hz: float | None = 2400.0,
+    step_cents: float | None = 5.0,
+    n_bins: int | None = 240,
+    n_harmonics: int | None = 4,
+    harmonic_decay: float | None = 0.55,
+) -> tuple[NDArray[np.float64], int]: ...
+def stft_hann_rfft_rs(
+    signal: RealArray1D,
+    n_fft: int,
+    hop_length: int,
+    win_length: int | None = None,
+) -> NDArray[np.complex128]: ...
+def hpss_harmonic_mask_rs(
+    mag: NDArray[np.float64],
+    kernel_time: int | None = 17,
+    kernel_freq: int | None = 17,
+    power: float | None = 2.0,
+) -> NDArray[np.float64]: ...
+def reassigned_stft_freqs_rs(
+    signal: RealArray1D,
+    sr: int,
+    n_fft: int | None = 2048,
+    hop_length: int | None = 512,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]: ...
+def stream_artifact_spectral_rs(
+    signal: RealArray1D,
+    sr: int,
+    n_fft: int,
+    hop_length: int,
+    win_length: int | None = None,
+    hf_low_hz: float | None = None,
+    hf_high_hz: float | None = None,
+    lf_low_hz: float | None = None,
+    lf_high_hz: float | None = None,
+    frame_step: int | None = None,
+    active_rms_ratio: float | None = None,
+    compute_phase: bool | None = None,
+) -> tuple[
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    float,
+    float,
+    float,
+    float,
+    int,
+]: ...

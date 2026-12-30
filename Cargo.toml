@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[package]
+name = "frugal-dsp"
+version = "0.1.1"
+edition = "2021"
+authors = ["Collectif frugal-dsp <collectif@frugal-dsp-recherche.org>"]
+license = "AGPL-3.0-or-later"
+description = "Zero-allocation Rust/PyO3 audio & microtonal MIR primitives (YIN, pYIN Viterbi, HPCP, HPSS, reassigned STFT, symphonia)"
+repository = "https://codeberg.org/collectif-frugal-dsp/frugal-dsp"
+readme = "README.md"
+keywords = ["audio", "dsp", "mir", "microtonal", "pyo3"]
+categories = ["multimedia::audio", "science"]
+
+[lib]
+name = "frugal_dsp"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+pyo3 = { version = "0.23", features = ["abi3-py311"] }
+numpy = "0.23"
+rustfft = "6.2"
+symphonia = { version = "0.5", default-features = false, features = ["ogg", "vorbis", "flac", "wav", "mp3", "pcm"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
