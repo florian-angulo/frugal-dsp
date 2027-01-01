@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 220" width="840" height="220" role="img" aria-labelledby="t d">
+  <title id="t">frugal-dsp Dual-Oracle Architecture</title>
+  <desc>Pipeline from ffmpeg-free symphonia audio decoding into the 0-unsafe Rust core (34 primitives across DSP, Mel, Rhythm, CQT, Effects, Phase Vocoder) verified against a pure-NumPy dual oracle.</desc>
+  <rect width="840" height="220" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+
+  <!-- Box 1: Audio I/O -->
+  <rect x="28" y="64" width="160" height="92" rx="10" fill="#0F172A"/>
+  <text x="108" y="98" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#38BDF8">Audio I/O</text>
+  <text x="108" y="119" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#F8FAFC">symphonia</text>
+  <text x="108" y="137" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#94A3B8">ffmpeg-free · &gt;75 dB</text>
+
+  <!-- Arrow 1 -->
+  <line x1="188" y1="110" x2="226" y2="110" stroke="#004488" stroke-width="2.5"/>
+  <polygon points="226,104 238,110 226,116" fill="#004488"/>
+
+  <!-- Box 2: Rust Micro-Kernel -->
+  <rect x="240" y="34" width="320" height="152" rx="12" fill="#FFFFFF" stroke="#006B54" stroke-width="2.5"/>
+  <text x="400" y="60" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="800" fill="#006B54">Safe Rust Core (0 unsafe · 34 primitives)</text>
+  <text x="400" y="84" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#0F172A">STFT / iSTFT · HPSS · Reassigned STFT</text>
+  <text x="400" y="106" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#0F172A">pYIN-Lite · Continuous S¹ HPCP · CQT</text>
+  <text x="400" y="128" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#0F172A">Mel · MFCC · Tempo · Beat Track · Onset</text>
+  <text x="400" y="150" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#0F172A">Phase Vocoder · Descriptors · Trim · Delta</text>
+  <text x="400" y="172" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#B84700">O(N) L1/L2 working set (52–228 KiB)</text>
+
+  <!-- Arrow 2 -->
+  <line x1="560" y1="110" x2="598" y2="110" stroke="#004488" stroke-width="2.5"/>
+  <polygon points="598,104 610,110 598,116" fill="#004488"/>
+
+  <!-- Box 3: Dual Oracle -->
+  <rect x="612" y="64" width="200" height="92" rx="10" fill="#F2F5F8" stroke="#4A305C" stroke-width="2"/>
+  <text x="712" y="96" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#4A305C">Dual Oracle</text>
+  <text x="712" y="118" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#0F172A">python/compat.py</text>
+  <text x="712" y="137" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#334155">Pure NumPy · atol &lt;= 1e-6</text>
+</svg>

@@ -152,7 +152,8 @@ stft_hann_rfft_rs(
 
 Computes a Hann-windowed real-input Short-Time Fourier Transform via `rustfft`.
 
-- **Returns**: Complex STFT matrix of shape `(n_fft // 2 + 1, n_frames)` (`complex128`).
+- **Returns**: Complex STFT matrix of shape `(n_frames, n_fft // 2 + 1)` (`complex128`).
+  > **Shape note:** `stft_hann_rfft_rs` is time-first `(n_frames, n_bins)`. Pass `np.ascontiguousarray(stft.T)` when feeding `(n_bins, n_frames)` routines (`istft_hann_irfft_rs`, `spectral_*_rs`, `melspectrogram_rs`, `onset_strength_rs`, `phase_vocoder_rs`).
 
 ### `hpss_harmonic_mask_rs`
 

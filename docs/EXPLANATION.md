@@ -4,6 +4,8 @@ Why `frugal-dsp` is built the way it is.
 
 ## 1. Dual-Oracle Methodology (Safe Rust + Pure NumPy)
 
+![frugal-dsp Dual-Oracle Architecture](../assets/architecture.svg)
+
 Every numerical kernel in `src/` has a readable pure-NumPy counterpart in `python/compat.py`. This keeps the library **verifiable** (`atol <= 1e-6` parity checks), **inspectable** for teaching and research, and **functional even without compiling Rust**.
 
 ## 2. Zero `unsafe` Rust
