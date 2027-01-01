@@ -172,3 +172,56 @@ def hpcp_polar_svg(
         f'<polygon points="{poly}" fill="{_ACCENT}" fill-opacity="0.28" stroke="{_ACCENT}" stroke-width="1.8"/>'
         "</svg>"
     )
+
+
+def curve_svg(
+    values: np.ndarray,
+    *,
+    markers: list[int] | np.ndarray | None = None,
+    width: int = 820,
+    height: int = 160,
+    title: str = "Time-Series Curve",
+    unit: str = "",
+) -> str:
+    """Render any 1D contour (`f0`, `rms`, `zcr`, `spectral_*`, `onset_strength`) with optional event markers."""
+    vals = np.asarray(values, dtype=np.float64).ravel()
+    pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 26
+    plot_w = max(10, width - pad_l - pad_r)
+    plot_h = max(10, height - pad_t - pad_b)
+    finite = vals[np.isfinite(vals)]
+    vmin = float(np.min(finite)) if finite.size else 0.0
+    vmax = float(np.max(finite)) if finite.size else 1.0
+    span = max(1e-12, vmax - vmin)
+
+    def _xy(i: int, v: float) -> tuple[float, float]:
+        x = pad_l + (i / max(1, vals.size - 1)) * plot_w
+        y = pad_t + plot_h - ((v - vmin) / span) * plot_h
+        return x, y
+
+    pts = [f"{_xy(i, float(v))[0]:.1f},{_xy(i, float(v))[1]:.1f}" for i, v in enumerate(vals) if np.isfinite(v)]
+    polyline = (
+        f'<polyline fill="none" stroke="{_ACCENT}" stroke-width="1.8" points="{" ".join(pts)}"/>'
+        if len(pts) >= 2
+        else ""
+    )
+
+    vlines = ""
+    if markers is not None and vals.size > 0:
+        for idx in markers:
+            if 0 <= int(idx) < vals.size:
+                mx = pad_l + (int(idx) / max(1, vals.size - 1)) * plot_w
+                vlines += f'<line x1="{mx:.1f}" y1="{pad_t}" x2="{mx:.1f}" y2="{pad_t + plot_h}" stroke="#b84700" stroke-width="1.2" stroke-dasharray="3 2"/>'
+
+    safe_title = html.escape(title)
+    safe_unit = html.escape(unit)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" role="img" aria-label="{safe_title}">'
+        f'<rect width="{width}" height="{height}" rx="2" fill="{_BG}" stroke="{_BORDER}"/>'
+        f'<rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" fill="{_SURFACE}" stroke="{_BORDER}"/>'
+        f'<text x="{pad_l}" y="20" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="{_INK}">{safe_title}</text>'
+        + vlines
+        + polyline
+        + f'<text x="{pad_l}" y="{height - 8}" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="{_MUTED}">min {vmin:.3g}{safe_unit} · max {vmax:.3g}{safe_unit}</text>'
+        "</svg>"
+    )
