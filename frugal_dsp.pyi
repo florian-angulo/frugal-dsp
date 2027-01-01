@@ -201,3 +201,12 @@ def normalize_rms_rs(
     target_db: float | None = -14.0,
     ceiling_db: float | None = -1.0,
 ) -> NDArray[np.float64]: ...
+def cqt_mag_rs(
+    signal: NDArray[np.float64],
+    sr: int,
+    hop_length: int | None = 512,
+    fmin: float | None = 32.70319566,
+    n_bins: int | None = 84,
+    bins_per_octave: int | None = 12,
+    filter_scale: float | None = 1.0,
+) -> NDArray[np.float64]: ...

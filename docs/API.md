@@ -220,7 +220,13 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ## Scope vs. `librosa`
 
-`frugal-dsp` now exports **28 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `cqt`/`vqt`, `time_stretch`/`pitch_shift`, and `display.*`.
+`frugal-dsp` now exports **29 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `time_stretch`/`pitch_shift` and `display.*`.
+
+---
+
+## 9. Constant-Q Transform (Wave 5)
+
+- **`cqt_mag_rs(signal, sr, hop_length=512, fmin=32.70319566, n_bins=84, bins_per_octave=12, filter_scale=1.0)`** — Direct Hann-windowed log-frequency CQT magnitude spectrogram `(n_bins, n_frames)` supporting arbitrary microtonal `bins_per_octave` grids.
 
 ---
 

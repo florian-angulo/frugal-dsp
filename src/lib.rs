@@ -3,6 +3,7 @@
 
 mod advanced;
 mod audio;
+mod cqt;
 mod descriptors;
 mod dsp;
 mod effects;
@@ -1012,6 +1013,37 @@ fn normalize_rms_rs<'py>(
     Ok(effects::normalize_rms(slice, target_db, ceiling_db).into_pyarray(py))
 }
 
+#[pyfunction]
+#[pyo3(signature = (signal, sr, hop_length = 512, fmin = 32.70319566, n_bins = 84, bins_per_octave = 12, filter_scale = 1.0))]
+fn cqt_mag_rs<'py>(
+    py: Python<'py>,
+    signal: PyReadonlyArray1<'py, f64>,
+    sr: u32,
+    hop_length: usize,
+    fmin: f64,
+    n_bins: usize,
+    bins_per_octave: usize,
+    filter_scale: f64,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let slice = signal
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+    let n_frames = if slice.is_empty() || hop_length == 0 {
+        0
+    } else {
+        1 + (slice.len().saturating_sub(1)) / hop_length
+    };
+    let out = cqt::cqt_mag(slice, sr, hop_length, fmin, n_bins, bins_per_octave, filter_scale);
+    if n_frames == 0 || out.is_empty() {
+        return Ok(PyArray2::zeros(py, [0, 0], false));
+    }
+    PyArray2::from_vec2(
+        py,
+        &out.chunks(n_frames).map(|r| r.to_vec()).collect::<Vec<_>>(),
+    )
+    .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
 #[pymodule]
 fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(decode_audio_mono, m)?)?;
@@ -1042,5 +1074,6 @@ fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(trim_silence_rs, m)?)?;
     m.add_function(wrap_pyfunction!(delta_features_rs, m)?)?;
     m.add_function(wrap_pyfunction!(normalize_rms_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(cqt_mag_rs, m)?)?;
     Ok(())
 }
