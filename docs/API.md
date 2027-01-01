@@ -241,6 +241,25 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ---
 
+## 12. Optional Editorial SVG Visualization (`python/viz.py`, zero `matplotlib`)
+
+12 standalone, WCAG 2.2 AA/AAA, CVD-safe SVG generators using only NumPy + stdlib:
+
+- **`waveshow_svg(y, sr)`** — `O(width)` min/max envelope waveform.
+- **`specshow_svg(S_db)`** — Downsampled CVD-safe spectrogram heatmap (slate → teal → amber).
+- **`hpcp_polar_svg(hpcp)`** — Continuous `S¹` polar pitch-class polygon.
+- **`curve_svg(values, markers=None)`** — 1D contour (`f0`, `rms`, `zcr`, `spectral_*`, `onset_strength`) with optional event pins.
+- **`spec_f0_overlay_svg(S_db, sr, n_fft, f0_hz=None, voiced=None, markers=None)`** — Spectrogram + segmented `f0` contour (splits unvoiced gaps) + beat/onset markers.
+- **`hpss_split_svg(S_harm_db, S_perc_db)`** — Stacked Harmonic vs. Percussive split spectrograms.
+- **`mel_filterbank_svg(fb, sr, n_fft)`** — Overlapping triangular Mel filter bands across Hz.
+- **`mfcc_delta_svg(mfcc, delta=None)`** — Zero-centered diverging heatmap (blue ← paper → rust) for signed MFCC / delta / contrast matrices.
+- **`cqt_pitch_svg(C_db, fmin=32.703, bins_per_octave=12)`** — Log-frequency CQT spectrogram with labeled octave reference grid.
+- **`onset_beat_svg(onset_env, onsets=None, beats=None, bpm=None)`** — Onset curve with distinct onset pins, beat grid, and BPM label.
+- **`spectral_descriptors_panel_svg(centroid, bandwidth=None, rolloff=None, flatness=None, rms=None)`** — Synchronized multi-track descriptor dashboard.
+- **`trim_bounds_svg(y, sr, start_idx, end_idx)`** — Waveform with shaded trimmed silence regions and start/end markers.
+
+---
+
 ## 10. Phase Vocoder (Wave 6)
 
 - **`phase_vocoder_rs(stft, hop_length, rate)`** — Time-stretches a complex STFT `(n_bins, n_frames)` by `rate` (`> 1.0` faster, `< 1.0` slower) with exact `[-π, π]` phase unwrapping. Pair with `istft_hann_irfft_rs` for end-to-end time-stretching.

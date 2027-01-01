@@ -93,7 +93,9 @@ frugal-dsp/
 │   ├── cqt.rs                # Microtonal Constant-Q Transform (arbitrary bins_per_octave)
 │   ├── phase_vocoder.rs      # Complex STFT phase vocoder time-stretching
 │   └── extras.rs             # amplitude_to_db, preemphasis/deemphasis, onset_detect
-├── python/compat.py          # Drop-in librosa-style shim & pure-NumPy dual oracle
+├── python/
+│   ├── compat.py             # Drop-in librosa-style shim & pure-NumPy dual oracle
+│   └── viz.py                # Optional zero-matplotlib editorial SVG plots (12 helpers)
 ├── frugal_dsp.pyi            # Complete type stubs (34 functions)
 ├── tests/                    # Smoke, red-team & Waves 1–7 parity test suites
 ├── assets/                   # Light/dark SVG logos, favicon & architecture diagram

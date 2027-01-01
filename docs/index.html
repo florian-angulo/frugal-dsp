@@ -127,7 +127,19 @@ const API = [
   ["Extras","amplitude_to_db_rs","librosa.amplitude_to_db","Safe 20·log10 amplitude scaling clipped at top_db."],
   ["Extras","preemphasis_rs","librosa.effects.preemphasis","First-order pre-emphasis filter (coef=0.97)."],
   ["Extras","deemphasis_rs","librosa.effects.deemphasis","Exact inverse de-emphasis filter."],
-  ["Extras","onset_detect_rs","librosa.onset.onset_detect","Peak-picking onset detector with refractory wait frames."]
+  ["Extras","onset_detect_rs","librosa.onset.onset_detect","Peak-picking onset detector with refractory wait frames."],
+  ["Viz (SVG)","waveshow_svg","librosa.display.waveshow","Zero-matplotlib O(width) min/max editorial waveform SVG."],
+  ["Viz (SVG)","specshow_svg","librosa.display.specshow","CVD-safe perceptual spectrogram heatmap SVG."],
+  ["Viz (SVG)","hpcp_polar_svg","—","Continuous S¹ polar pitch-class polygon SVG."],
+  ["Viz (SVG)","curve_svg","—","1D time-series curve SVG with optional event markers."],
+  ["Viz (SVG)","spec_f0_overlay_svg","specshow + plot","Spectrogram + segmented f0 contour + beat/onset markers SVG."],
+  ["Viz (SVG)","hpss_split_svg","—","Stacked Harmonic vs. Percussive split spectrogram SVG."],
+  ["Viz (SVG)","mel_filterbank_svg","—","Overlapping triangular Mel filterbank SVG across Hz."],
+  ["Viz (SVG)","mfcc_delta_svg","—","Zero-centered diverging blue/paper/rust heatmap for MFCC & delta."],
+  ["Viz (SVG)","cqt_pitch_svg","specshow(y_axis='cqt_hz')","Log-frequency CQT spectrogram with octave Hz reference grid."],
+  ["Viz (SVG)","onset_beat_svg","—","Onset strength envelope + rust onset pins + blue beat grid + BPM."],
+  ["Viz (SVG)","spectral_descriptors_panel_svg","—","Synchronized multi-track centroid/bandwidth/rolloff/flatness/RMS panel."],
+  ["Viz (SVG)","trim_bounds_svg","—","Waveform with shaded trimmed silence regions and start/end bounds."]
 ];
 const grid = document.getElementById("grid");
 const count = document.getElementById("count");
