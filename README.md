@@ -21,6 +21,14 @@
 
 ---
 
+## Documentation (Diátaxis — Flat, Zero Sub-Branches)
+
+| Start here | Task-oriented | Complete Lookup | Concepts |
+| :--- | :--- | :--- | :--- |
+| [**Tutorial**](docs/TUTORIAL.md) — 5-min quickstart | [**How-To Guides**](docs/HOW_TO.md) — common recipes | [**API Reference**](docs/API.md) — all 10 functions | [**Explanation**](docs/EXPLANATION.md) — design & theory |
+
+---
+
 ## Benchmarks vs. `librosa` (1 CPU Core)
 
 | Metric | `librosa` | `frugal-dsp` | Gain |
@@ -81,7 +89,7 @@ frugal-dsp/
 ├── python/compat.py    # Pure-NumPy dual oracle & fallback
 ├── frugal_dsp.pyi      # Type stubs
 ├── tests/test_smoke.py # Parity & smoke tests
-├── docs/API.md         # Flat 1-page API reference (all 10 exported functions)
+├── docs/               # Flat Diátaxis docs (Tutorial, How-To, API, Explanation)
 ├── paper/              # Camera-ready 8-page preprint & LaTeX sources
 └── .github/workflows/  # CI & abi3 wheel build workflows
 ```
