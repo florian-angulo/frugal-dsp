@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 130" width="820" height="130" role="img" aria-labelledby="t d">
+  <title id="t">5-Minute Tutorial Pipeline</title>
+  <desc>Four-step audio analysis flow: decode FLAC, track f0 with pYIN-Lite, compute continuous S1 HPCP, and extract circular peak prominence.</desc>
+  <rect width="820" height="130" rx="4" fill="#f6f4ee" stroke="#cbc5b8" stroke-width="1"/>
+  <g font-family="ui-monospace, Consolas, monospace" font-size="11" text-anchor="middle">
+    <rect x="24" y="32" width="160" height="66" rx="2" fill="#fcfbf7" stroke="#1f1e1b" stroke-width="1.2"/>
+    <text x="104" y="59" font-weight="700" fill="#134e4a">1. DECODE</text>
+    <text x="104" y="79" fill="#141412">decode_audio_mono</text>
+    <line x1="184" y1="65" x2="216" y2="65" stroke="#1f1e1b" stroke-width="1.5"/>
+    <polygon points="216,60 226,65 216,70" fill="#1f1e1b"/>
+
+    <rect x="228" y="32" width="165" height="66" rx="2" fill="#fcfbf7" stroke="#1f1e1b" stroke-width="1.2"/>
+    <text x="310" y="59" font-weight="700" fill="#134e4a">2. PITCH (f0)</text>
+    <text x="310" y="79" fill="#141412">track_f0_pyin_viterbi</text>
+    <line x1="393" y1="65" x2="425" y2="65" stroke="#1f1e1b" stroke-width="1.5"/>
+    <polygon points="425,60 435,65 425,70" fill="#1f1e1b"/>
+
+    <rect x="437" y="32" width="165" height="66" rx="2" fill="#fcfbf7" stroke="#1f1e1b" stroke-width="1.2"/>
+    <text x="519" y="59" font-weight="700" fill="#134e4a">3. HARMONY (S¹)</text>
+    <text x="519" y="79" fill="#141412">compute_hpcp_counts</text>
+    <line x1="602" y1="65" x2="634" y2="65" stroke="#1f1e1b" stroke-width="1.5"/>
+    <polygon points="634,60 644,65 634,70" fill="#1f1e1b"/>
+
+    <rect x="646" y="32" width="150" height="66" rx="2" fill="#141412" stroke="#141412" stroke-width="1.2"/>
+    <text x="721" y="59" font-weight="700" fill="#5eead4">4. PEAKS</text>
+    <text x="721" y="79" fill="#f6f4ee">circular prominence</text>
+  </g>
+</svg>

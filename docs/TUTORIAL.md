@@ -1,5 +1,7 @@
 # Tutorial — Your First 5 Minutes with `frugal-dsp`
 
+![5-Minute Tutorial Pipeline](../assets/pipeline_tutorial.svg)
+
 **Goal:** Decode an audio file without `ffmpeg`, extract a continuous pitch contour (`f0`), compute a microtonal pitch-class profile on `S¹`, and find its dominant peaks.
 
 ## 1. Install

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 190" width="820" height="190" role="img" aria-labelledby="t d">
+  <title id="t">Schematic Spectrogram and Continuous S1 Pitch-Class Circle</title>
+  <desc>Left: schematic time-frequency spectrogram separating horizontal harmonic partials and vertical percussive transients. Right: continuous S1 pitch-class circle with 5-cent resolution versus discrete 12-TET ticks.</desc>
+  <rect width="820" height="190" rx="4" fill="#f6f4ee" stroke="#cbc5b8" stroke-width="1"/>
+  <!-- Left: Harmonic/Percussive Spectrogram -->
+  <g transform="translate(32,26)">
+    <text x="0" y="12" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700" fill="#134e4a">HPSS: HARMONIC (—) vs PERCUSSIVE (|)</text>
+    <rect x="0" y="22" width="440" height="118" fill="#141412" rx="2"/>
+    <!-- Harmonic horizontal ridges -->
+    <line x1="16" y1="112" x2="424" y2="112" stroke="#5eead4" stroke-width="4" opacity="0.9"/>
+    <line x1="16" y1="84" x2="424" y2="84" stroke="#38bdf8" stroke-width="3" opacity="0.75"/>
+    <line x1="16" y1="56" x2="424" y2="56" stroke="#38bdf8" stroke-width="2" opacity="0.55"/>
+    <!-- Percussive vertical transients -->
+    <line x1="88" y1="30" x2="88" y2="132" stroke="#f97316" stroke-width="3" opacity="0.9"/>
+    <line x1="196" y1="30" x2="196" y2="132" stroke="#f97316" stroke-width="3" opacity="0.85"/>
+    <line x1="308" y1="30" x2="308" y2="132" stroke="#f97316" stroke-width="3" opacity="0.9"/>
+    <line x1="388" y1="30" x2="388" y2="132" stroke="#f97316" stroke-width="2.5" opacity="0.7"/>
+    <text x="220" y="154" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="10" fill="#4a4740">Time (frames) →  ·  stft_hann_rfft_rs: (n_frames, n_bins)</text>
+  </g>
+  <!-- Right: Continuous S1 Circle -->
+  <g transform="translate(650,104)">
+    <text x="0" y="-66" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" font-weight="700" fill="#134e4a">CONTINUOUS S¹ (5-cent HPCP)</text>
+    <circle cx="0" cy="0" r="46" fill="#fcfbf7" stroke="#1f1e1b" stroke-width="2"/>
+    <circle cx="0" cy="0" r="34" fill="none" stroke="#134e4a" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <!-- Highlight microtonal peak off 12-TET -->
+    <circle cx="33" cy="-32" r="5" fill="#b84700"/>
+    <line x1="0" y1="0" x2="33" y2="-32" stroke="#b84700" stroke-width="1.5"/>
+    <circle cx="0" cy="-46" r="3.5" fill="#004488"/>
+    <circle cx="0" cy="0" r="2.5" fill="#141412"/>
+    <text x="0" y="64" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="10" fill="#4a4740">240 bins = 1200 cents (0.48¢ MAE)</text>
+  </g>
+</svg>

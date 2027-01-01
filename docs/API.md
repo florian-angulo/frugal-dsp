@@ -1,5 +1,7 @@
 # `frugal-dsp` — Flat API Reference
 
+![Schematic Spectrogram and Continuous S1 Pitch-Class Circle](../assets/spectrogram_s1.svg)
+
 One page. Zero nested sub-modules. All **34 safe Rust (`0 unsafe`) functions** exported by `frugal_dsp` (`v0.1.1`) are documented below with exact signatures, defaults, return types, and examples.
 
 | Group | Functions |

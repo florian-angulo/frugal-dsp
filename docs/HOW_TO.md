@@ -1,5 +1,7 @@
 # How-To Guides
 
+![librosa to frugal-dsp Flat Architecture Map](../assets/migration_map.svg)
+
 Short, copy-pasteable recipes for common tasks.
 
 ## Analyze non-440 Hz / microtonal music (Maqam, Raga, Just Intonation)

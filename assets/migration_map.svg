@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 170" width="820" height="170" role="img" aria-labelledby="t d">
+  <title id="t">librosa to frugal-dsp Flat Architecture Map</title>
+  <desc>Five nested librosa submodules (core, feature, effects, onset, beat) mapped into one flat layer of 34 safe Rust primitives in frugal-dsp.</desc>
+  <rect width="820" height="170" rx="4" fill="#f6f4ee" stroke="#cbc5b8" stroke-width="1"/>
+  <g font-family="ui-monospace, Consolas, monospace" font-size="11" text-anchor="middle">
+    <text x="150" y="24" font-weight="700" fill="#4a4740">LIBROSA (nested submodules)</text>
+    <rect x="40" y="38" width="110" height="28" rx="2" fill="#fcfbf7" stroke="#cbc5b8"/>
+    <text x="95" y="56" fill="#141412">core.*</text>
+    <rect x="160" y="38" width="110" height="28" rx="2" fill="#fcfbf7" stroke="#cbc5b8"/>
+    <text x="215" y="56" fill="#141412">feature.*</text>
+    <rect x="40" y="76" width="110" height="28" rx="2" fill="#fcfbf7" stroke="#cbc5b8"/>
+    <text x="95" y="94" fill="#141412">effects.*</text>
+    <rect x="160" y="76" width="110" height="28" rx="2" fill="#fcfbf7" stroke="#cbc5b8"/>
+    <text x="215" y="94" fill="#141412">onset.*</text>
+    <rect x="100" y="114" width="110" height="28" rx="2" fill="#fcfbf7" stroke="#cbc5b8"/>
+    <text x="155" y="132" fill="#141412">beat.*</text>
+
+    <line x1="290" y1="88" x2="368" y2="88" stroke="#134e4a" stroke-width="2"/>
+    <polygon points="368,82 380,88 368,94" fill="#134e4a"/>
+
+    <rect x="390" y="36" width="400" height="106" rx="2" fill="#fcfbf7" stroke="#134e4a" stroke-width="2"/>
+    <text x="590" y="64" font-weight="700" font-size="13" fill="#134e4a">frugal-dsp (1 flat namespace · 34 primitives)</text>
+    <text x="590" y="88" fill="#141412">0 unsafe Rust · PyO3 abi3 · Python compat.py shim</text>
+    <text x="590" y="112" fill="#4a4740">Zero sub-branch labyrinth · Instant Ctrl+F / docs/index.html</text>
+  </g>
+</svg>
