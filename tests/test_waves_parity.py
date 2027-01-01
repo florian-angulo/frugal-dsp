@@ -12,7 +12,7 @@ def test_wave1_descriptors_and_istft() -> None:
     sr = 8000
     t = np.arange(sr // 2, dtype=np.float64) / sr
     sig = np.sin(2.0 * np.pi * 440.0 * t)
-    stft = frugal_dsp.stft_hann_rfft_rs(sig, 512, 128)
+    stft = np.ascontiguousarray(frugal_dsp.stft_hann_rfft_rs(sig, 512, 128).T)
     mag = np.abs(stft)
 
     rec = frugal_dsp.istft_hann_irfft_rs(stft, 512, 128, 512, len(sig))
@@ -41,7 +41,7 @@ def test_wave2_to_7_mel_rhythm_effects_cqt_pv_extras() -> None:
     sr = 8000
     t = np.arange(sr, dtype=np.float64) / sr
     sig = np.sin(2.0 * np.pi * 440.0 * t)
-    stft = frugal_dsp.stft_hann_rfft_rs(sig, 512, 128)
+    stft = np.ascontiguousarray(frugal_dsp.stft_hann_rfft_rs(sig, 512, 128).T)
     mag = np.abs(stft)
     power = mag * mag
 
