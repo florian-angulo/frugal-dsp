@@ -5,6 +5,7 @@ mod advanced;
 mod audio;
 mod descriptors;
 mod dsp;
+mod effects;
 mod mel;
 mod rhythm;
 
@@ -961,6 +962,56 @@ fn spectral_contrast_rs<'py>(
     .map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
+#[pyfunction]
+#[pyo3(signature = (signal, top_db = 60.0, frame_length = 2048, hop_length = 512))]
+fn trim_silence_rs<'py>(
+    py: Python<'py>,
+    signal: PyReadonlyArray1<'py, f64>,
+    top_db: f64,
+    frame_length: usize,
+    hop_length: usize,
+) -> PyResult<(Bound<'py, PyArray1<f64>>, usize, usize)> {
+    let slice = signal
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+    let (trimmed, s, e) = effects::trim_silence(slice, top_db, frame_length, hop_length);
+    Ok((trimmed.into_pyarray(py), s, e))
+}
+
+#[pyfunction]
+#[pyo3(signature = (data, width = 9))]
+fn delta_features_rs<'py>(
+    py: Python<'py>,
+    data: PyReadonlyArray2<'py, f64>,
+    width: usize,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let shape = data.shape();
+    let (n_features, n_frames) = (shape[0], shape[1]);
+    let slice = data
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("data doit être un tableau NumPy 2D contigu."))?;
+    let out = effects::delta_features(slice, n_features, n_frames, width);
+    PyArray2::from_vec2(
+        py,
+        &out.chunks(n_frames).map(|r| r.to_vec()).collect::<Vec<_>>(),
+    )
+    .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+#[pyfunction]
+#[pyo3(signature = (signal, target_db = -14.0, ceiling_db = -1.0))]
+fn normalize_rms_rs<'py>(
+    py: Python<'py>,
+    signal: PyReadonlyArray1<'py, f64>,
+    target_db: f64,
+    ceiling_db: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let slice = signal
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+    Ok(effects::normalize_rms(slice, target_db, ceiling_db).into_pyarray(py))
+}
+
 #[pymodule]
 fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(decode_audio_mono, m)?)?;
@@ -988,5 +1039,8 @@ fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(tempo_rs, m)?)?;
     m.add_function(wrap_pyfunction!(beat_track_rs, m)?)?;
     m.add_function(wrap_pyfunction!(spectral_contrast_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(trim_silence_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(delta_features_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(normalize_rms_rs, m)?)?;
     Ok(())
 }

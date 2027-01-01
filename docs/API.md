@@ -220,7 +220,15 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ## Scope vs. `librosa`
 
-`frugal-dsp` now exports **25 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `cqt`/`vqt`, `effects.*`, and `display.*`.
+`frugal-dsp` now exports **28 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `cqt`/`vqt`, `time_stretch`/`pitch_shift`, and `display.*`.
+
+---
+
+## 8. Utilities & Temporal Delta (Wave 4)
+
+- **`trim_silence_rs(signal, top_db=60.0, frame_length=2048, hop_length=512)`** — Trims leading/trailing silence below `top_db` vs. peak RMS; returns `(trimmed, start_idx, end_idx)`.
+- **`delta_features_rs(data, width=9)`** — First-order local-regression temporal derivative (edge-clamped, odd `width >= 3`).
+- **`normalize_rms_rs(signal, target_db=-14.0, ceiling_db=-1.0)`** — Safe RMS normalization with peak ceiling (returns zeros on silence instead of `NaN`/`Inf`).
 
 ---
 

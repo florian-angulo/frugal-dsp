@@ -186,3 +186,18 @@ def spectral_contrast_rs(
     n_bands: int | None = 6,
     quantile: float | None = 0.02,
 ) -> NDArray[np.float64]: ...
+def trim_silence_rs(
+    signal: NDArray[np.float64],
+    top_db: float | None = 60.0,
+    frame_length: int | None = 2048,
+    hop_length: int | None = 512,
+) -> tuple[NDArray[np.float64], int, int]: ...
+def delta_features_rs(
+    data: NDArray[np.float64],
+    width: int | None = 9,
+) -> NDArray[np.float64]: ...
+def normalize_rms_rs(
+    signal: NDArray[np.float64],
+    target_db: float | None = -14.0,
+    ceiling_db: float | None = -1.0,
+) -> NDArray[np.float64]: ...
