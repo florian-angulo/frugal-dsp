@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="frugal-dsp logo" width="480" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg" />
+    <img src="assets/logo-light.svg" alt="frugal-dsp logo" width="440" />
+  </picture>
 </p>
 
 # frugal-dsp
