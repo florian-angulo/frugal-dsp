@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Optional, zero-matplotlib, WCAG-safe editorial SVG visualization helpers for `frugal-dsp`.
+
+Produces crisp vector SVGs (waveform, spectrogram heatmap, continuous S¹ polar HPCP)
+using only NumPy and the Python standard library — keeping the Rust core 100% headless.
+"""
+from __future__ import annotations
+
+import html
+import numpy as np
+
+# Editorial paper/charcoal + CVD-safe perceptual ramp (deep slate -> teal -> amber)
+_BG = "#f6f4ee"
+_SURFACE = "#fcfbf7"
+_INK = "#141412"
+_MUTED = "#4a4740"
+_ACCENT = "#134e4a"
+_BORDER = "#cbc5b8"
+
+
+def _ramp(t: float) -> str:
+    """Monotonic CVD-safe color ramp in [0, 1]: dark slate -> teal -> warm amber."""
+    t = max(0.0, min(1.0, float(t)))
+    if t < 0.5:
+        u = t * 2.0
+        r = int(20 + u * (19 - 20))
+        g = int(20 + u * (110 - 20))
+        b = int(32 + u * (96 - 32))
+    else:
+        u = (t - 0.5) * 2.0
+        r = int(19 + u * (217 - 19))
+        g = int(110 + u * (119 - 110))
+        b = int(96 + u * (6 - 96))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def waveshow_svg(
+    y: np.ndarray,
+    sr: int,
+    *,
+    width: int = 820,
+    height: int = 180,
+    title: str = "Waveform",
+) -> str:
+    """Render a crisp O(width) min/max envelope waveform as a standalone SVG."""
+    sig = np.asarray(y, dtype=np.float64).ravel()
+    pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 28
+    plot_w = max(10, width - pad_l - pad_r)
+    plot_h = max(10, height - pad_t - pad_b)
+    mid_y = pad_t + plot_h * 0.5
+    peak = float(np.max(np.abs(sig))) if sig.size else 1.0
+    if not np.isfinite(peak) or peak <= 1e-18:
+        peak = 1.0
+
+    bars: list[str] = []
+    if sig.size > 0:
+        n_cols = min(plot_w, sig.size)
+        edges = np.linspace(0, sig.size, n_cols + 1, dtype=int)
+        for i in range(n_cols):
+            seg = sig[edges[i] : max(edges[i] + 1, edges[i + 1])]
+            lo = float(np.min(seg)) / peak
+            hi = float(np.max(seg)) / peak
+            x = pad_l + (i / max(1, n_cols - 1)) * plot_w
+            y1 = mid_y - hi * (plot_h * 0.45)
+            y2 = mid_y - lo * (plot_h * 0.45)
+            if y2 - y1 < 0.8:
+                y1 -= 0.4
+                y2 += 0.4
+            bars.append(
+                f'<line x1="{x:.1f}" y1="{y1:.1f}" x2="{x:.1f}" y2="{y2:.1f}" '
+                f'stroke="{_ACCENT}" stroke-width="1.2"/>'
+            )
+
+    dur = (sig.size / float(sr)) if sr > 0 else 0.0
+    safe_title = html.escape(title)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" role="img" aria-label="{safe_title}">'
+        f'<rect width="{width}" height="{height}" rx="2" fill="{_BG}" stroke="{_BORDER}"/>'
+        f'<rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" fill="{_SURFACE}" stroke="{_BORDER}"/>'
+        f'<line x1="{pad_l}" y1="{mid_y:.1f}" x2="{pad_l + plot_w}" y2="{mid_y:.1f}" stroke="{_BORDER}" stroke-dasharray="3 3"/>'
+        f'<text x="{pad_l}" y="20" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="{_INK}">{safe_title}</text>'
+        + "".join(bars)
+        + f'<text x="{pad_l}" y="{height - 10}" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="{_MUTED}">0.00 s</text>'
+        f'<text x="{pad_l + plot_w}" y="{height - 10}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="{_MUTED}">{dur:.2f} s · {sr} Hz</text>'
+        "</svg>"
+    )
+
+
+def specshow_svg(
+    S_db: np.ndarray,
+    *,
+    width: int = 820,
+    height: int = 240,
+    title: str = "Spectrogram (dB)",
+    max_cols: int = 120,
+    max_rows: int = 64,
+) -> str:
+    """Render a downsampled CVD-safe spectrogram heatmap `(n_bins, n_frames)` as a crisp SVG."""
+    mat = np.asarray(S_db, dtype=np.float64)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}"></svg>'
+
+    n_bins, n_frames = mat.shape
+    r_idx = np.linspace(0, n_bins - 1, min(max_rows, n_bins), dtype=int)
+    c_idx = np.linspace(0, n_frames - 1, min(max_cols, n_frames), dtype=int)
+    sub = mat[np.ix_(r_idx, c_idx)]
+    vmin = float(np.nanmin(sub))
+    vmax = float(np.nanmax(sub))
+    span = max(1e-12, vmax - vmin)
+
+    pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 26
+    plot_w = max(10, width - pad_l - pad_r)
+    plot_h = max(10, height - pad_t - pad_b)
+    nr, nc = sub.shape
+    cw = plot_w / nc
+    ch = plot_h / nr
+
+    cells: list[str] = []
+    for r in range(nr):
+        y = pad_t + plot_h - (r + 1) * ch
+        for c in range(nc):
+            v = sub[r, c]
+            t = 0.0 if not np.isfinite(v) else (v - vmin) / span
+            x = pad_l + c * cw
+            cells.append(
+                f'<rect x="{x:.1f}" y="{y:.1f}" width="{cw + 0.4:.1f}" height="{ch + 0.4:.1f}" fill="{_ramp(t)}"/>'
+            )
+
+    safe_title = html.escape(title)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" role="img" aria-label="{safe_title}">'
+        f'<rect width="{width}" height="{height}" rx="2" fill="{_BG}" stroke="{_BORDER}"/>'
+        f'<text x="{pad_l}" y="20" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="{_INK}">{safe_title}</text>'
+        + "".join(cells)
+        + f'<rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" fill="none" stroke="{_INK}" stroke-width="0.8"/>'
+        f'<text x="{pad_l}" y="{height - 8}" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="{_MUTED}">min {vmin:.1f} dB · max {vmax:.1f} dB</text>'
+        "</svg>"
+    )
+
+
+def hpcp_polar_svg(
+    hpcp: np.ndarray,
+    *,
+    size: int = 280,
+    title: str = "Continuous S¹ HPCP",
+) -> str:
+    """Render a continuous S¹ pitch-class profile as a crisp polar SVG polygon."""
+    vals = np.asarray(hpcp, dtype=np.float64).ravel()
+    cx = cy = size * 0.5
+    r_max = size * 0.34
+    peak = float(np.max(vals)) if vals.size else 1.0
+    if not np.isfinite(peak) or peak <= 1e-18:
+        peak = 1.0
+
+    pts: list[str] = []
+    n = vals.size
+    for i in range(n):
+        ang = (2.0 * np.pi * i / n) - np.pi * 0.5
+        rad = (max(0.0, float(vals[i])) / peak) * r_max
+        pts.append(f"{cx + rad * np.cos(ang):.1f},{cy + rad * np.sin(ang):.1f}")
+    poly = " ".join(pts)
+    safe_title = html.escape(title)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" '
+        f'width="{size}" height="{size}" role="img" aria-label="{safe_title}">'
+        f'<rect width="{size}" height="{size}" rx="2" fill="{_BG}" stroke="{_BORDER}"/>'
+        f'<text x="{cx:.1f}" y="22" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="{_INK}">{safe_title}</text>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_max:.1f}" fill="{_SURFACE}" stroke="{_INK}" stroke-width="1"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_max * 0.5:.1f}" fill="none" stroke="{_BORDER}" stroke-dasharray="3 3"/>'
+        f'<polygon points="{poly}" fill="{_ACCENT}" fill-opacity="0.28" stroke="{_ACCENT}" stroke-width="1.8"/>'
+        "</svg>"
+    )
