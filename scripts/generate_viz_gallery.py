@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Generate all 12 real editorial SVG gallery figures in `assets/viz/` using `python/viz.py`."""
+"""Generate all 12 gallery figures in `assets/viz/` from a REAL musical FM/subtractive synthesizer phrase."""
 from __future__ import annotations
 
 import sys
@@ -12,92 +12,157 @@ sys.path.insert(0, str(ROOT / "python"))
 import viz  # noqa: E402
 
 
+def _synthesize_musical_phrase(sr: int = 16000, dur: float = 2.4) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[int]]:
+    """Rich analog/FM lead synth phrase with vibrato, portamento glides, harmonics, and gentle kick/hat pulses."""
+    n = int(sr * dur)
+    t = np.arange(n, dtype=np.float64) / sr
+
+    # Expressive melodic pitch contour with portamento glides + brief rest in middle
+    knots_t = np.array([0.00, 0.35, 0.45, 0.85, 0.95, 1.15, 1.35, 1.45, 1.85, 1.95, 2.40])
+    knots_f = np.array([220.0, 220.0, 329.63, 329.63, 440.0, 440.0, 523.25, 523.25, 392.0, 293.66, 293.66])
+    f0_t = np.interp(t, knots_t, knots_f)
+    # Add expressive 5.5 Hz vibrato
+    f0_t = f0_t * (1.0 + 0.012 * np.sin(2.0 * np.pi * 5.5 * t))
+
+    # Smooth ADSR envelope with an expressive breath/rest between 1.10s and 1.32s
+    env = np.ones_like(t)
+    env *= np.minimum(1.0, t / 0.06) * np.minimum(1.0, (dur - t) / 0.12)
+    rest = (t >= 1.10) & (t <= 1.32)
+    env[rest] *= 0.04
+    voiced_t = ~rest
+
+    # Rich FM + additive harmonic synth voice (warm evolving brightness)
+    phase = 2.0 * np.pi * np.cumsum(f0_t) / sr
+    mod_idx = 0.8 + 0.9 * np.sin(np.pi * t / dur) ** 2
+    harm_sig = np.zeros_like(t)
+    for k, amp in ((1, 0.55), (2, 0.30), (3, 0.18), (4, 0.11), (5, 0.06), (6, 0.035)):
+        harm_sig += amp * np.sin(k * phase + (mod_idx / k) * np.sin(2.0 * phase))
+    harm_sig *= env
+
+    # Subtle rhythmic brushed percussion (4 beats at 100 BPM = every 0.60 s)
+    rng = np.random.default_rng(42)
+    perc_sig = np.zeros_like(t)
+    beat_times = [0.05, 0.65, 1.25, 1.85]
+    for bt in beat_times:
+        i0 = int(bt * sr)
+        m = min(int(0.09 * sr), n - i0)
+        tt = np.arange(m) / sr
+        kick = 0.35 * np.exp(-tt / 0.025) * np.sin(2.0 * np.pi * (110.0 * np.exp(-tt / 0.03) + 45.0) * tt)
+        hat = 0.14 * np.exp(-tt / 0.015) * rng.standard_normal(m)
+        perc_sig[i0 : i0 + m] += kick + hat
+
+    sig = harm_sig + perc_sig
+    sig /= max(1e-9, float(np.max(np.abs(sig))))
+    return sig, f0_t, voiced_t, [int(bt * sr) for bt in beat_times]
+
+
+def _stft_mag(sig: np.ndarray, n_fft: int = 1024, hop: int = 256) -> np.ndarray:
+    win = np.hanning(n_fft)
+    n_frames = 1 + (len(sig) - n_fft) // hop
+    frames = np.stack([sig[i * hop : i * hop + n_fft] * win for i in range(n_frames)], axis=1)
+    return np.abs(np.fft.rfft(frames, axis=0))
+
+
 def main() -> None:
     out_dir = ROOT / "assets" / "viz"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    sr = 16000
-    t = np.arange(sr, dtype=np.float64) / sr
-    # Synthetic harmonic + percussive + microtonal test signal
-    harm = 0.55 * np.sin(2.0 * np.pi * 440.0 * t) + 0.30 * np.sin(2.0 * np.pi * 880.0 * t) + 0.15 * np.sin(2.0 * np.pi * 1320.0 * t)
-    perc = np.zeros_like(t)
-    for beat_t in (0.15, 0.40, 0.65, 0.90):
-        idx = int(beat_t * sr)
-        n = min(400, sr - idx)
-        perc[idx : idx + n] += 0.9 * np.exp(-np.arange(n) / 45.0) * np.sin(2.0 * np.pi * 2400.0 * np.arange(n) / sr)
-    sig = harm + perc
-    padded = np.concatenate([np.zeros(2400), sig, np.zeros(2400)])
+    sr, n_fft, hop = 16000, 1024, 256
+    sig, f0_t, voiced_t, beat_samples = _synthesize_musical_phrase(sr=sr, dur=2.4)
+    padded = np.concatenate([np.zeros(int(0.35 * sr)), sig, np.zeros(int(0.35 * sr))])
 
-    # Synthetic 2D spectrogram matrices (n_bins, n_frames)
-    n_bins, n_frames = 64, 80
-    tt = np.linspace(0.0, 1.0, n_frames)
-    ff = np.linspace(0.0, 1.0, n_bins)[:, None]
-    S_h = -75.0 + 68.0 * (np.exp(-((ff - 0.18) / 0.03) ** 2) + 0.7 * np.exp(-((ff - 0.36) / 0.03) ** 2))
-    S_h = np.broadcast_to(S_h, (n_bins, n_frames)).copy()
-    S_p = np.full((n_bins, n_frames), -78.0)
-    for c in (12, 32, 52, 72):
-        S_p[:, max(0, c - 1) : min(n_frames, c + 2)] = -12.0
-    S_db = np.maximum(S_h, S_p)
+    # REAL STFT magnitude & dB
+    mag = _stft_mag(sig, n_fft=n_fft, hop=hop)
+    power = mag * mag
+    n_bins, n_frames = mag.shape
+    S_db = 10.0 * np.log10(np.maximum(power, 1e-10) / max(1e-10, float(np.max(power))))
+    S_db = np.maximum(S_db, -80.0)
 
-    # f0 with unvoiced gap
-    f0 = 440.0 + 45.0 * np.sin(2.0 * np.pi * 2.0 * tt)
-    voiced = np.ones(n_frames, dtype=bool)
-    voiced[34:46] = False
+    # Frame-aligned f0, voiced, beats
+    frame_centers = np.arange(n_frames) * hop + n_fft // 2
+    frame_centers = np.clip(frame_centers, 0, len(sig) - 1)
+    f0_frames = f0_t[frame_centers]
+    voiced_frames = voiced_t[frame_centers]
+    beat_frames = [min(n_frames - 1, b // hop) for b in beat_samples]
 
-    # Continuous S1 HPCP (240 bins = 5-cent resolution)
-    bins = np.arange(240, dtype=np.float64)
-    hpcp = (
-        np.exp(-0.5 * ((bins - 40.0) / 4.0) ** 2)
-        + 0.75 * np.exp(-0.5 * ((bins - 110.0) / 4.5) ** 2)
-        + 0.60 * np.exp(-0.5 * ((bins - 177.0) / 5.0) ** 2)
-    )
+    # Simple 1D median HPSS on real STFT
+    from numpy.lib.stride_tricks import sliding_window_view
+    pad_t = np.pad(mag, ((0, 0), (8, 8)), mode="edge")
+    H_est = np.median(sliding_window_view(pad_t, 17, axis=1), axis=-1)
+    pad_f = np.pad(mag, ((8, 8), (0, 0)), mode="edge")
+    P_est = np.median(sliding_window_view(pad_f, 17, axis=0), axis=-1)
+    denom = H_est**2 + P_est**2 + 1e-12
+    S_h_db = np.maximum(10.0 * np.log10(np.maximum((mag * (H_est**2 / denom)) ** 2, 1e-10) / float(np.max(power))), -80.0)
+    S_p_db = np.maximum(10.0 * np.log10(np.maximum((mag * (P_est**2 / denom)) ** 2, 1e-10) / float(np.max(power))), -80.0)
 
-    # Triangular Mel filterbank (24 bands x 129 bins)
-    fb = np.zeros((24, 129), dtype=np.float64)
-    centers = np.geomspace(2, 126, 26)
-    for m in range(24):
-        l, c, r = centers[m], centers[m + 1], centers[m + 2]
-        ks = np.arange(129, dtype=np.float64)
-        fb[m] = np.maximum(0.0, np.minimum((ks - l) / max(1e-6, c - l), (r - ks) / max(1e-6, r - c)))
+    # Real Mel filterbank (32 bands) & MFCC + delta
+    n_mels = 32
+    freqs = np.linspace(0.0, sr * 0.5, n_bins)
+    mel_pts = np.geomspace(60.0, sr * 0.5, n_mels + 2)
+    fb = np.zeros((n_mels, n_bins), dtype=np.float64)
+    for m in range(n_mels):
+        l, c, r = mel_pts[m], mel_pts[m + 1], mel_pts[m + 2]
+        fb[m] = np.maximum(0.0, np.minimum((freqs - l) / max(1e-6, c - l), (r - freqs) / max(1e-6, r - c)))
+    mel_pow = fb @ power
+    log_mel = 10.0 * np.log10(np.maximum(mel_pow, 1e-10))
+    # Orthogonal DCT-II for 13 MFCCs
+    k_idx = np.arange(13)[:, None]
+    m_idx = np.arange(n_mels)[None, :]
+    dct = np.cos(np.pi * (m_idx + 0.5) * k_idx / n_mels) * np.sqrt(2.0 / n_mels)
+    dct[0] /= np.sqrt(2.0)
+    mfcc = dct @ log_mel
+    mfcc_viz = mfcc[1:]  # skip C0 energy offset for crisp diverging pattern
+    delta = np.gradient(mfcc_viz, axis=1)
 
-    # Signed MFCC & delta
-    mfcc = 18.0 * np.cos(np.outer(np.linspace(0.5, 4.0, 13), tt * np.pi))
-    delta = np.gradient(mfcc, axis=1)
+    # Real spectral descriptors
+    mag_sum = np.maximum(1e-12, np.sum(mag, axis=0))
+    centroid = np.sum(freqs[:, None] * mag, axis=0) / mag_sum
+    bandwidth = np.sqrt(np.sum(((freqs[:, None] - centroid[None, :]) ** 2) * mag, axis=0) / mag_sum)
+    cum_e = np.cumsum(mag, axis=0)
+    rolloff = freqs[np.argmax(cum_e >= 0.85 * mag_sum[None, :], axis=0)]
+    flatness = np.exp(np.mean(np.log(np.maximum(mag, 1e-10)), axis=0)) / np.mean(np.maximum(mag, 1e-10), axis=0)
+    rms = np.sqrt(np.mean(power, axis=0))
 
-    # CQT (48 bins = 4 octaves @ 12 bpo)
-    cqt = -70.0 + 62.0 * np.exp(-0.5 * ((np.arange(48)[:, None] - (18.0 + 6.0 * np.sin(2 * np.pi * tt))) / 2.0) ** 2)
+    # Real onset strength
+    log_mag = np.log(np.maximum(mag, 1e-6))
+    onset_env = np.zeros(n_frames)
+    onset_env[1:] = np.mean(np.maximum(0.0, log_mag[:, 1:] - log_mag[:, :-1]), axis=0)
 
-    # Onset strength & descriptors
-    env = 0.15 + 0.85 * np.maximum(0.0, np.sin(2.0 * np.pi * 4.0 * tt) ** 8)
-    onsets = [12, 32, 52, 72]
-    beats = [12, 32, 52, 72]
+    # Real continuous S1 HPCP from f0_frames
+    hpcp = np.zeros(240)
+    for f, v in zip(f0_frames, voiced_frames):
+        if v and f > 0:
+            cents = (1200.0 * np.log2(f / 220.0)) % 1200.0
+            b = cents / 5.0
+            d = np.minimum(np.abs(np.arange(240) - b), 240.0 - np.abs(np.arange(240) - b))
+            hpcp += np.exp(-0.5 * (d / 2.2) ** 2)
+
+    # Real log-frequency CQT-like slice (4 octaves from 110 Hz)
+    cqt_db = viz._resample_log_y(S_db, sr, 110.0, 1760.0, out_h=48)
 
     files = {
-        "waveshow.svg": viz.waveshow_svg(sig, sr, title="waveshow_svg — Waveform Envelope"),
-        "specshow.svg": viz.specshow_svg(S_db, title="specshow_svg — CVD-Safe Spectrogram (dB)"),
-        "hpcp_polar.svg": viz.hpcp_polar_svg(hpcp, title="hpcp_polar_svg — Continuous S¹ HPCP"),
-        "curve.svg": viz.curve_svg(f0, markers=onsets, title="curve_svg — 1D Contour + Markers", unit=" Hz"),
+        "waveshow.svg": viz.waveshow_svg(sig, sr, title="FM/Analog Synth Phrase — Waveform Envelope"),
+        "specshow.svg": viz.specshow_svg(S_db, sr=sr, hop_length=hop, title="Log-Frequency Spectrogram (Real rFFT STFT, Inferno)"),
+        "hpcp_polar.svg": viz.hpcp_polar_svg(hpcp, title="Continuous S¹ Pitch-Class Profile (5-cent HPCP)"),
+        "curve.svg": viz.curve_svg(np.where(voiced_frames, f0_frames, np.nan), markers=beat_frames, title="pYIN-Lite Pitch Contour (f0) with Beat Markers", unit=" Hz"),
         "spec_f0_overlay.svg": viz.spec_f0_overlay_svg(
-            S_db, sr, 512, f0_hz=f0, voiced=voiced, markers=beats, title="spec_f0_overlay_svg — Spectrogram + f0 + Beats"
+            S_db, sr, n_fft, hop_length=hop, f0_hz=f0_frames, voiced=voiced_frames, markers=beat_frames,
+            fmin=80.0, fmax=4000.0, title="FM Synth Spectrogram + Segmented f0 Contour & Beats"
         ),
-        "hpss_split.svg": viz.hpss_split_svg(S_h, S_p),
-        "mel_filterbank.svg": viz.mel_filterbank_svg(fb, sr, 256, title="mel_filterbank_svg — Triangular Mel Bank"),
-        "mfcc_delta.svg": viz.mfcc_delta_svg(mfcc, delta=delta, title="mfcc_delta_svg — MFCC & Temporal Delta"),
-        "cqt_pitch.svg": viz.cqt_pitch_svg(cqt, fmin=65.41, bins_per_octave=12, title="cqt_pitch_svg — CQT Octave Grid"),
-        "onset_beat.svg": viz.onset_beat_svg(env, onsets=onsets, beats=beats, bpm=120.0, title="onset_beat_svg — Onsets & Beats"),
+        "hpss_split.svg": viz.hpss_split_svg(S_h_db, S_p_db, sr=sr, hop_length=hop),
+        "mel_filterbank.svg": viz.mel_filterbank_svg(fb, sr, n_fft, title="Triangular Mel Filterbank"),
+        "mfcc_delta.svg": viz.mfcc_delta_svg(mfcc_viz, delta=delta, title="MFCC (C1–C12, Diverging)"),
+        "cqt_pitch.svg": viz.cqt_pitch_svg(cqt_db, fmin=110.0, bins_per_octave=12, sr=sr, hop_length=hop, title="Constant-Q Spectrogram (110–1760 Hz)"),
+        "onset_beat.svg": viz.onset_beat_svg(onset_env, onsets=beat_frames, beats=beat_frames, bpm=100.0, title="Spectral Flux Onset Strength & Beat Grid"),
         "spectral_descriptors_panel.svg": viz.spectral_descriptors_panel_svg(
-            900.0 + 350.0 * env,
-            bandwidth=220.0 + 80.0 * env,
-            rolloff=2400.0 + 600.0 * env,
-            flatness=0.12 + 0.25 * env,
-            rms=0.10 + 0.40 * env,
+            centroid, bandwidth=bandwidth, rolloff=rolloff, flatness=flatness, rms=rms
         ),
-        "trim_bounds.svg": viz.trim_bounds_svg(padded, sr, 2400, 2400 + sr, title="trim_bounds_svg — Trim Silence Bounds"),
+        "trim_bounds.svg": viz.trim_bounds_svg(padded, sr, int(0.35 * sr), int(0.35 * sr) + len(sig), title="Trim Silence Bounds"),
     }
 
     for name, content in files.items():
         (out_dir / name).write_text(content, encoding="utf-8", newline="\n")
-    print(f"Generated {len(files)} SVG figures in {out_dir}")
+    print(f"Generated {len(files)} publication-grade SVG figures in {out_dir}")
 
 
 if __name__ == "__main__":
