@@ -7,7 +7,8 @@ One page. Four sections. Zero nested sub-modules. Every function exported by `fr
 | **1. Audio I/O** | [`decode_audio_mono`](#decode_audio_mono) |
 | **2. Pitch Tracking** | [`track_f0_cmndf_rs`](#track_f0_cmndf_rs) · [`track_f0_pyin_viterbi_rs`](#track_f0_pyin_viterbi_rs) · [`smooth_f0_median_rs`](#smooth_f0_median_rs) |
 | **3. Continuous Harmony (S¹)** | [`compute_hpcp_counts_rs`](#compute_hpcp_counts_rs) · [`circular_local_maxima_prominence_rs`](#circular_local_maxima_prominence_rs) |
-| **4. Spectral & Separation** | [`stft_hann_rfft_rs`](#stft_hann_rfft_rs) · [`hpss_harmonic_mask_rs`](#hpss_harmonic_mask_rs) · [`reassigned_stft_freqs_rs`](#reassigned_stft_freqs_rs) · [`stream_artifact_spectral_rs`](#stream_artifact_spectral_rs) |
+| **4. Spectral & Separation** | [`stft_hann_rfft_rs`](#stft_hann_rfft_rs) · [`istft_hann_irfft_rs`](#istft_hann_irfft_rs) · [`hpss_harmonic_mask_rs`](#hpss_harmonic_mask_rs) · [`reassigned_stft_freqs_rs`](#reassigned_stft_freqs_rs) · [`stream_artifact_spectral_rs`](#stream_artifact_spectral_rs) · [`power_to_db_rs`](#power_to_db_rs) |
+| **5. Time & Spectral Descriptors** | [`rms_rs`](#rms_rs) · [`zero_crossing_rate_rs`](#zero_crossing_rate_rs) · [`spectral_centroid_rs`](#spectral_centroid_rs) · [`spectral_bandwidth_rs`](#spectral_bandwidth_rs) · [`spectral_rolloff_rs`](#spectral_rolloff_rs) · [`spectral_flatness_rs`](#spectral_flatness_rs) |
 
 > **Parity guarantee:** All numerical kernels match the pure-NumPy dual oracle in `python/compat.py` within `atol <= 1e-6`.
 > **Input array type:** `RealArray1D` accepts 1D contiguous `float64`, `float32`, `int64`, or `int32` NumPy arrays.
@@ -219,4 +220,19 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ## Scope vs. `librosa`
 
-`frugal-dsp` is intentionally a **focused micro-kernel**, not a full clone of `librosa`. It does **not** yet implement `istft`, `melspectrogram`, `mfcc`, `cqt`/`vqt`, `onset_detect`, `beat_track`, `effects.*`, or `display.*`.
+`frugal-dsp` now exports **18 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `melspectrogram`, `mfcc`, `cqt`/`vqt`, `onset_detect`, `beat_track`, `effects.*`, and `display.*`.
+
+---
+
+## 5. Time & Spectral Descriptors (Wave 1)
+
+All descriptors return `0.0` (never `NaN`) on silent frames, avoid `O(TN)` intermediate allocations, and compute flatness in the log domain to prevent `f64` underflow/overflow.
+
+- **`istft_hann_irfft_rs(stft, n_fft, hop_length, win_length=None, length=None)`** — Overlap-add inverse STFT with NOLA-safe normalization (prevents silent boundary attenuation).
+- **`rms_rs(signal, frame_length=2048, hop_length=512)`** — Frame-wise RMS energy.
+- **`zero_crossing_rate_rs(signal, frame_length=2048, hop_length=512)`** — Strict sign-change rate (ignores exact-zero jitter).
+- **`spectral_centroid_rs(mag, sr, n_fft)`** — Weighted mean frequency in Hz (`0.0` on silence).
+- **`spectral_bandwidth_rs(mag, sr, n_fft, p=2.0)`** — Order-`p` weighted spread around centroid in Hz.
+- **`spectral_rolloff_rs(mag, sr, n_fft, roll_percent=0.85)`** — Frequency below which `roll_percent` of spectral energy lies.
+- **`spectral_flatness_rs(mag, amin=1e-10)`** — Log-domain Wiener entropy clamped to `[0, 1]`.
+- **`power_to_db_rs(power, ref_val=1.0, amin=1e-10, top_db=80.0)`** — Safe dB scaling clipped at `max_db - top_db`.

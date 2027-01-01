@@ -3,6 +3,7 @@
 
 mod advanced;
 mod audio;
+mod descriptors;
 mod dsp;
 
 use audio::AudioError;
@@ -696,6 +697,129 @@ fn stream_artifact_spectral_rs<'py>(
     ))
 }
 
+#[pyfunction]
+#[pyo3(signature = (stft, n_fft, hop_length, win_length = None, length = None))]
+fn istft_hann_irfft_rs<'py>(
+    py: Python<'py>,
+    stft: PyReadonlyArray2<'py, Complex64>,
+    n_fft: usize,
+    hop_length: usize,
+    win_length: Option<usize>,
+    length: Option<usize>,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let shape = stft.shape();
+    let (n_bins, n_frames) = (shape[0], shape[1]);
+    let slice = stft
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("stft doit être un tableau NumPy 2D contigu."))?;
+    let wlen = win_length.unwrap_or(n_fft);
+    let out = descriptors::istft_hann_irfft(slice, n_bins, n_frames, n_fft, hop_length, wlen, length);
+    Ok(out.into_pyarray(py))
+}
+
+#[pyfunction]
+#[pyo3(signature = (signal, frame_length = 2048, hop_length = 512))]
+fn rms_rs<'py>(
+    py: Python<'py>,
+    signal: PyReadonlyArray1<'py, f64>,
+    frame_length: usize,
+    hop_length: usize,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let slice = signal
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+    Ok(descriptors::rms_frames(slice, frame_length, hop_length).into_pyarray(py))
+}
+
+#[pyfunction]
+#[pyo3(signature = (signal, frame_length = 2048, hop_length = 512))]
+fn zero_crossing_rate_rs<'py>(
+    py: Python<'py>,
+    signal: PyReadonlyArray1<'py, f64>,
+    frame_length: usize,
+    hop_length: usize,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let slice = signal
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+    Ok(descriptors::zero_crossing_rate_frames(slice, frame_length, hop_length).into_pyarray(py))
+}
+
+#[pyfunction]
+fn spectral_centroid_rs<'py>(
+    py: Python<'py>,
+    mag: PyReadonlyArray2<'py, f64>,
+    sr: u32,
+    n_fft: usize,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let shape = mag.shape();
+    let slice = mag
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+    Ok(descriptors::spectral_centroid(slice, shape[0], shape[1], sr, n_fft).into_pyarray(py))
+}
+
+#[pyfunction]
+#[pyo3(signature = (mag, sr, n_fft, p = 2.0))]
+fn spectral_bandwidth_rs<'py>(
+    py: Python<'py>,
+    mag: PyReadonlyArray2<'py, f64>,
+    sr: u32,
+    n_fft: usize,
+    p: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let shape = mag.shape();
+    let slice = mag
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+    Ok(descriptors::spectral_bandwidth(slice, shape[0], shape[1], sr, n_fft, p).into_pyarray(py))
+}
+
+#[pyfunction]
+#[pyo3(signature = (mag, sr, n_fft, roll_percent = 0.85))]
+fn spectral_rolloff_rs<'py>(
+    py: Python<'py>,
+    mag: PyReadonlyArray2<'py, f64>,
+    sr: u32,
+    n_fft: usize,
+    roll_percent: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let shape = mag.shape();
+    let slice = mag
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+    Ok(descriptors::spectral_rolloff(slice, shape[0], shape[1], sr, n_fft, roll_percent).into_pyarray(py))
+}
+
+#[pyfunction]
+#[pyo3(signature = (mag, amin = 1e-10))]
+fn spectral_flatness_rs<'py>(
+    py: Python<'py>,
+    mag: PyReadonlyArray2<'py, f64>,
+    amin: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let shape = mag.shape();
+    let slice = mag
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+    Ok(descriptors::spectral_flatness(slice, shape[0], shape[1], amin).into_pyarray(py))
+}
+
+#[pyfunction]
+#[pyo3(signature = (power, ref_val = 1.0, amin = 1e-10, top_db = Some(80.0)))]
+fn power_to_db_rs<'py>(
+    py: Python<'py>,
+    power: PyReadonlyArray1<'py, f64>,
+    ref_val: f64,
+    amin: f64,
+    top_db: Option<f64>,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let slice = power
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("power doit être un tableau NumPy 1D contigu."))?;
+    Ok(descriptors::power_to_db(slice, ref_val, amin, top_db).into_pyarray(py))
+}
+
 #[pymodule]
 fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(decode_audio_mono, m)?)?;
@@ -708,5 +832,13 @@ fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(hpss_harmonic_mask_rs, m)?)?;
     m.add_function(wrap_pyfunction!(reassigned_stft_freqs_rs, m)?)?;
     m.add_function(wrap_pyfunction!(stream_artifact_spectral_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(istft_hann_irfft_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(rms_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(zero_crossing_rate_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(spectral_centroid_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(spectral_bandwidth_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(spectral_rolloff_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(spectral_flatness_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(power_to_db_rs, m)?)?;
     Ok(())
 }

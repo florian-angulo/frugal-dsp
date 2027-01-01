@@ -91,3 +91,47 @@ def stream_artifact_spectral_rs(
     float,
     int,
 ]: ...
+def istft_hann_irfft_rs(
+    stft: NDArray[np.complex128],
+    n_fft: int,
+    hop_length: int,
+    win_length: int | None = None,
+    length: int | None = None,
+) -> NDArray[np.float64]: ...
+def rms_rs(
+    signal: NDArray[np.float64],
+    frame_length: int | None = 2048,
+    hop_length: int | None = 512,
+) -> NDArray[np.float64]: ...
+def zero_crossing_rate_rs(
+    signal: NDArray[np.float64],
+    frame_length: int | None = 2048,
+    hop_length: int | None = 512,
+) -> NDArray[np.float64]: ...
+def spectral_centroid_rs(
+    mag: NDArray[np.float64],
+    sr: int,
+    n_fft: int,
+) -> NDArray[np.float64]: ...
+def spectral_bandwidth_rs(
+    mag: NDArray[np.float64],
+    sr: int,
+    n_fft: int,
+    p: float | None = 2.0,
+) -> NDArray[np.float64]: ...
+def spectral_rolloff_rs(
+    mag: NDArray[np.float64],
+    sr: int,
+    n_fft: int,
+    roll_percent: float | None = 0.85,
+) -> NDArray[np.float64]: ...
+def spectral_flatness_rs(
+    mag: NDArray[np.float64],
+    amin: float | None = 1e-10,
+) -> NDArray[np.float64]: ...
+def power_to_db_rs(
+    power: NDArray[np.float64],
+    ref_val: float | None = 1.0,
+    amin: float | None = 1e-10,
+    top_db: float | None = 80.0,
+) -> NDArray[np.float64]: ...
