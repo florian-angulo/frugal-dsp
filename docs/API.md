@@ -220,7 +220,13 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ## Scope vs. `librosa`
 
-`frugal-dsp` now exports **29 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `time_stretch`/`pitch_shift` and `display.*`.
+`frugal-dsp` now exports **30 safe Rust (`0 unsafe`) primitives**. Visual plotting (`display.*`) is intentionally kept out of the headless Rust core.
+
+---
+
+## 10. Phase Vocoder (Wave 6)
+
+- **`phase_vocoder_rs(stft, hop_length, rate)`** — Time-stretches a complex STFT `(n_bins, n_frames)` by `rate` (`> 1.0` faster, `< 1.0` slower) with exact `[-π, π]` phase unwrapping. Pair with `istft_hann_irfft_rs` for end-to-end time-stretching.
 
 ---
 

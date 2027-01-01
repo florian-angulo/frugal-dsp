@@ -8,6 +8,7 @@ mod descriptors;
 mod dsp;
 mod effects;
 mod mel;
+mod phase_vocoder;
 mod rhythm;
 
 use audio::AudioError;
@@ -1044,6 +1045,30 @@ fn cqt_mag_rs<'py>(
     .map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
+#[pyfunction]
+#[pyo3(signature = (stft, hop_length, rate))]
+fn phase_vocoder_rs<'py>(
+    py: Python<'py>,
+    stft: PyReadonlyArray2<'py, Complex64>,
+    hop_length: usize,
+    rate: f64,
+) -> PyResult<Bound<'py, PyArray2<Complex64>>> {
+    let shape = stft.shape();
+    let (n_bins, n_frames) = (shape[0], shape[1]);
+    let slice = stft
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("stft doit être un tableau NumPy 2D contigu."))?;
+    let (out, n_out) = phase_vocoder::phase_vocoder(slice, n_bins, n_frames, hop_length, rate);
+    if n_out == 0 || out.is_empty() {
+        return Ok(PyArray2::zeros(py, [0, 0], false));
+    }
+    PyArray2::from_vec2(
+        py,
+        &out.chunks(n_out).map(|r| r.to_vec()).collect::<Vec<_>>(),
+    )
+    .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
 #[pymodule]
 fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(decode_audio_mono, m)?)?;
@@ -1075,5 +1100,6 @@ fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(delta_features_rs, m)?)?;
     m.add_function(wrap_pyfunction!(normalize_rms_rs, m)?)?;
     m.add_function(wrap_pyfunction!(cqt_mag_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(phase_vocoder_rs, m)?)?;
     Ok(())
 }

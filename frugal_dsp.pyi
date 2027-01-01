@@ -210,3 +210,8 @@ def cqt_mag_rs(
     bins_per_octave: int | None = 12,
     filter_scale: float | None = 1.0,
 ) -> NDArray[np.float64]: ...
+def phase_vocoder_rs(
+    stft: NDArray[np.complex128],
+    hop_length: int,
+    rate: float,
+) -> NDArray[np.complex128]: ...
