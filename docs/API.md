@@ -243,20 +243,32 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ## 12. Optional Editorial SVG Visualization (`python/viz.py`, zero `matplotlib`)
 
-12 standalone, WCAG 2.2 AA/AAA, CVD-safe SVG generators using only NumPy + stdlib:
+12 standalone, WCAG 2.2 AA/AAA, CVD-safe SVG generators using only NumPy + stdlib (reproducible via `scripts/generate_viz_gallery.py`):
 
 - **`waveshow_svg(y, sr)`** — `O(width)` min/max envelope waveform.
+  ![waveshow_svg](../assets/viz/waveshow.svg)
 - **`specshow_svg(S_db)`** — Downsampled CVD-safe spectrogram heatmap (slate → teal → amber).
+  ![specshow_svg](../assets/viz/specshow.svg)
 - **`hpcp_polar_svg(hpcp)`** — Continuous `S¹` polar pitch-class polygon.
+  ![hpcp_polar_svg](../assets/viz/hpcp_polar.svg)
 - **`curve_svg(values, markers=None)`** — 1D contour (`f0`, `rms`, `zcr`, `spectral_*`, `onset_strength`) with optional event pins.
+  ![curve_svg](../assets/viz/curve.svg)
 - **`spec_f0_overlay_svg(S_db, sr, n_fft, f0_hz=None, voiced=None, markers=None)`** — Spectrogram + segmented `f0` contour (splits unvoiced gaps) + beat/onset markers.
+  ![spec_f0_overlay_svg](../assets/viz/spec_f0_overlay.svg)
 - **`hpss_split_svg(S_harm_db, S_perc_db)`** — Stacked Harmonic vs. Percussive split spectrograms.
+  ![hpss_split_svg](../assets/viz/hpss_split.svg)
 - **`mel_filterbank_svg(fb, sr, n_fft)`** — Overlapping triangular Mel filter bands across Hz.
+  ![mel_filterbank_svg](../assets/viz/mel_filterbank.svg)
 - **`mfcc_delta_svg(mfcc, delta=None)`** — Zero-centered diverging heatmap (blue ← paper → rust) for signed MFCC / delta / contrast matrices.
+  ![mfcc_delta_svg](../assets/viz/mfcc_delta.svg)
 - **`cqt_pitch_svg(C_db, fmin=32.703, bins_per_octave=12)`** — Log-frequency CQT spectrogram with labeled octave reference grid.
+  ![cqt_pitch_svg](../assets/viz/cqt_pitch.svg)
 - **`onset_beat_svg(onset_env, onsets=None, beats=None, bpm=None)`** — Onset curve with distinct onset pins, beat grid, and BPM label.
+  ![onset_beat_svg](../assets/viz/onset_beat.svg)
 - **`spectral_descriptors_panel_svg(centroid, bandwidth=None, rolloff=None, flatness=None, rms=None)`** — Synchronized multi-track descriptor dashboard.
+  ![spectral_descriptors_panel_svg](../assets/viz/spectral_descriptors_panel.svg)
 - **`trim_bounds_svg(y, sr, start_idx, end_idx)`** — Waveform with shaded trimmed silence regions and start/end markers.
+  ![trim_bounds_svg](../assets/viz/trim_bounds.svg)
 
 ---
 
