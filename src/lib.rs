@@ -7,6 +7,7 @@ mod cqt;
 mod descriptors;
 mod dsp;
 mod effects;
+mod extras;
 mod mel;
 mod phase_vocoder;
 mod rhythm;
@@ -1069,6 +1070,60 @@ fn phase_vocoder_rs<'py>(
     .map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
+#[pyfunction]
+#[pyo3(signature = (amp, ref_val = 1.0, amin = 1e-5, top_db = Some(80.0)))]
+fn amplitude_to_db_rs<'py>(
+    py: Python<'py>,
+    amp: PyReadonlyArray1<'py, f64>,
+    ref_val: f64,
+    amin: f64,
+    top_db: Option<f64>,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let slice = amp
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("amp doit être un tableau NumPy 1D contigu."))?;
+    Ok(extras::amplitude_to_db(slice, ref_val, amin, top_db).into_pyarray(py))
+}
+
+#[pyfunction]
+#[pyo3(signature = (signal, coef = 0.97))]
+fn preemphasis_rs<'py>(
+    py: Python<'py>,
+    signal: PyReadonlyArray1<'py, f64>,
+    coef: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let slice = signal
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+    Ok(extras::preemphasis(slice, coef).into_pyarray(py))
+}
+
+#[pyfunction]
+#[pyo3(signature = (signal, coef = 0.97))]
+fn deemphasis_rs<'py>(
+    py: Python<'py>,
+    signal: PyReadonlyArray1<'py, f64>,
+    coef: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let slice = signal
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+    Ok(extras::deemphasis(slice, coef).into_pyarray(py))
+}
+
+#[pyfunction]
+#[pyo3(signature = (onset_env, threshold = 0.1, wait = 5))]
+fn onset_detect_rs(
+    onset_env: PyReadonlyArray1<'_, f64>,
+    threshold: f64,
+    wait: usize,
+) -> PyResult<Vec<usize>> {
+    let slice = onset_env
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("onset_env doit être un tableau NumPy 1D contigu."))?;
+    Ok(extras::onset_detect(slice, threshold, wait))
+}
+
 #[pymodule]
 fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(decode_audio_mono, m)?)?;
@@ -1101,5 +1156,9 @@ fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(normalize_rms_rs, m)?)?;
     m.add_function(wrap_pyfunction!(cqt_mag_rs, m)?)?;
     m.add_function(wrap_pyfunction!(phase_vocoder_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(amplitude_to_db_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(preemphasis_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(deemphasis_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(onset_detect_rs, m)?)?;
     Ok(())
 }

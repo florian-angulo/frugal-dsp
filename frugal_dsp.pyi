@@ -215,3 +215,22 @@ def phase_vocoder_rs(
     hop_length: int,
     rate: float,
 ) -> NDArray[np.complex128]: ...
+def amplitude_to_db_rs(
+    amp: NDArray[np.float64],
+    ref_val: float | None = 1.0,
+    amin: float | None = 1e-5,
+    top_db: float | None = 80.0,
+) -> NDArray[np.float64]: ...
+def preemphasis_rs(
+    signal: NDArray[np.float64],
+    coef: float | None = 0.97,
+) -> NDArray[np.float64]: ...
+def deemphasis_rs(
+    signal: NDArray[np.float64],
+    coef: float | None = 0.97,
+) -> NDArray[np.float64]: ...
+def onset_detect_rs(
+    onset_env: NDArray[np.float64],
+    threshold: float | None = 0.1,
+    wait: int | None = 5,
+) -> list[int]: ...

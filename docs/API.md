@@ -220,7 +220,15 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ## Scope vs. `librosa`
 
-`frugal-dsp` now exports **30 safe Rust (`0 unsafe`) primitives**. Visual plotting (`display.*`) is intentionally kept out of the headless Rust core.
+`frugal-dsp` now exports **34 safe Rust (`0 unsafe`) primitives**. Visual plotting (`display.*`) is intentionally kept out of the headless Rust core.
+
+---
+
+## 11. Filters, dB Conversion & Onset Detection (Wave 7)
+
+- **`amplitude_to_db_rs(amp, ref_val=1.0, amin=1e-5, top_db=80.0)`** — Safe `20 log10(|x|/ref)` conversion clipped at `max_db - top_db`.
+- **`preemphasis_rs(signal, coef=0.97)`** / **`deemphasis_rs(signal, coef=0.97)`** — First-order pre-emphasis and exact inverse de-emphasis filters.
+- **`onset_detect_rs(onset_env, threshold=0.1, wait=5)`** — Peak-picking onset detector with refractory window `wait` frames.
 
 ---
 
