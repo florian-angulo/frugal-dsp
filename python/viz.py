@@ -274,15 +274,23 @@ def spec_f0_overlay_svg(
         )
         n = min(f0.size, vmask.size)
         if n > 1:
-            pts: list[str] = []
+            # Split into contiguous voiced segments so unvoiced gaps are never bridged
+            segments: list[list[str]] = []
+            cur: list[str] = []
             for i in range(n):
                 if vmask[i] and np.isfinite(f0[i]) and 0.0 < f0[i] <= nyq:
                     x = pad_l + (i / (n - 1)) * plot_w
                     y = pad_t + plot_h - (f0[i] / nyq) * plot_h
-                    pts.append(f"{x:.1f},{y:.1f}")
-            if len(pts) >= 2:
-                pstr = " ".join(pts)
-                overlay.append(f'<polyline fill="none" stroke="#141412" stroke-width="3.6" stroke-linecap="round" points="{pstr}"/>')
-                overlay.append(f'<polyline fill="none" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" points="{pstr}"/>')
+                    cur.append(f"{x:.1f},{y:.1f}")
+                elif cur:
+                    segments.append(cur)
+                    cur = []
+            if cur:
+                segments.append(cur)
+            for seg in segments:
+                if len(seg) >= 2:
+                    pstr = " ".join(seg)
+                    overlay.append(f'<polyline fill="none" stroke="#141412" stroke-width="3.6" stroke-linecap="round" points="{pstr}"/>')
+                    overlay.append(f'<polyline fill="none" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" points="{pstr}"/>')
 
     return base[:-6] + "".join(overlay) + "</svg>"
