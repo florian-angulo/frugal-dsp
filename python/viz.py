@@ -225,3 +225,64 @@ def curve_svg(
         + f'<text x="{pad_l}" y="{height - 8}" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="{_MUTED}">min {vmin:.3g}{safe_unit} · max {vmax:.3g}{safe_unit}</text>'
         "</svg>"
     )
+
+
+def spec_f0_overlay_svg(
+    S_db: np.ndarray,
+    sr: int,
+    n_fft: int,
+    *,
+    f0_hz: np.ndarray | None = None,
+    voiced: np.ndarray | None = None,
+    markers: list[int] | np.ndarray | None = None,
+    width: int = 820,
+    height: int = 240,
+    title: str = "Spectrogram + f0 Overlay",
+    max_cols: int = 120,
+    max_rows: int = 64,
+) -> str:
+    """Render a spectrogram SVG with an optional overlaid `f0` contour and beat/onset markers."""
+    base = specshow_svg(S_db, width=width, height=height, title=title, max_cols=max_cols, max_rows=max_rows)
+    if not base.endswith("</svg>"):
+        return base
+    mat = np.asarray(S_db, dtype=np.float64)
+    if mat.ndim != 2 or mat.size == 0:
+        return base
+
+    _, n_frames = mat.shape
+    pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 26
+    plot_w = max(10, width - pad_l - pad_r)
+    plot_h = max(10, height - pad_t - pad_b)
+    nyq = max(1.0, float(sr) * 0.5)
+    overlay: list[str] = []
+
+    if markers is not None and n_frames > 1:
+        for idx in markers:
+            if 0 <= int(idx) < n_frames:
+                mx = pad_l + (int(idx) / (n_frames - 1)) * plot_w
+                overlay.append(
+                    f'<line x1="{mx:.1f}" y1="{pad_t}" x2="{mx:.1f}" y2="{pad_t + plot_h}" '
+                    f'stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="3 3"/>'
+                )
+
+    if f0_hz is not None:
+        f0 = np.asarray(f0_hz, dtype=np.float64).ravel()
+        vmask = (
+            np.asarray(voiced, dtype=bool).ravel()
+            if voiced is not None
+            else (np.isfinite(f0) & (f0 > 0.0))
+        )
+        n = min(f0.size, vmask.size)
+        if n > 1:
+            pts: list[str] = []
+            for i in range(n):
+                if vmask[i] and np.isfinite(f0[i]) and 0.0 < f0[i] <= nyq:
+                    x = pad_l + (i / (n - 1)) * plot_w
+                    y = pad_t + plot_h - (f0[i] / nyq) * plot_h
+                    pts.append(f"{x:.1f},{y:.1f}")
+            if len(pts) >= 2:
+                pstr = " ".join(pts)
+                overlay.append(f'<polyline fill="none" stroke="#141412" stroke-width="3.6" stroke-linecap="round" points="{pstr}"/>')
+                overlay.append(f'<polyline fill="none" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" points="{pstr}"/>')
+
+    return base[:-6] + "".join(overlay) + "</svg>"
