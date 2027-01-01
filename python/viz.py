@@ -105,8 +105,9 @@ def specshow_svg(
     r_idx = np.linspace(0, n_bins - 1, min(max_rows, n_bins), dtype=int)
     c_idx = np.linspace(0, n_frames - 1, min(max_cols, n_frames), dtype=int)
     sub = mat[np.ix_(r_idx, c_idx)]
-    vmin = float(np.nanmin(sub))
-    vmax = float(np.nanmax(sub))
+    finite = sub[np.isfinite(sub)]
+    vmin = float(np.min(finite)) if finite.size else 0.0
+    vmax = float(np.max(finite)) if finite.size else 1.0
     span = max(1e-12, vmax - vmin)
 
     pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 26
