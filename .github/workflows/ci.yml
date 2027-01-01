@@ -29,5 +29,10 @@ jobs:
         run: |
           uv venv
           uv pip install numpy pytest
-          uvx maturin develop --release
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            uvx maturin develop
+          else
+            uvx maturin develop --release
+          fi
           uv run pytest -q
+        shell: bash
