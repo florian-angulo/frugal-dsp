@@ -25,7 +25,7 @@
 
 | Start here | Task-oriented | Complete Lookup | Concepts |
 | :--- | :--- | :--- | :--- |
-| [**Tutorial**](docs/TUTORIAL.md) — 5-min quickstart | [**How-To Guides**](docs/HOW_TO.md) — common recipes | [**API Reference**](docs/API.md) — all 10 functions | [**Explanation**](docs/EXPLANATION.md) — design & theory |
+| [**Tutorial**](docs/TUTORIAL.md) — 5-min quickstart | [**How-To Guides**](docs/HOW_TO.md) — `librosa` migration & recipes | [**API Reference**](docs/API.md) — all 34 functions | [**Explanation**](docs/EXPLANATION.md) — design & architecture |
 
 ---
 
@@ -81,17 +81,25 @@ pytest tests/test_smoke.py
 
 ```text
 frugal-dsp/
-├── src/                # Safe Rust micro-kernel (0 unsafe)
-│   ├── lib.rs          # PyO3 module bindings
-│   ├── dsp.rs          # Pitch tracking, S¹ prominence, median smoothing
-│   ├── advanced.rs     # pYIN-Lite, L1d-tiled HPSS, reassigned STFT
-│   └── audio.rs        # symphonia decoding, Kaiser–Bessel resampling, RAM guards
-├── python/compat.py    # Pure-NumPy dual oracle & fallback
-├── frugal_dsp.pyi      # Type stubs
-├── tests/test_smoke.py # Parity & smoke tests
-├── docs/               # Flat Diátaxis docs (Tutorial, How-To, API, Explanation)
-├── paper/              # Camera-ready 8-page preprint & LaTeX sources
-└── .github/workflows/  # CI & abi3 wheel build workflows
+├── src/                      # Safe Rust micro-kernel (0 unsafe, 34 exported primitives)
+│   ├── lib.rs                # PyO3 module bindings
+│   ├── dsp.rs                # Pitch tracking (YIN), S¹ HPCP & circular prominence
+│   ├── advanced.rs           # pYIN-Lite, L1d-tiled HPSS, reassigned STFT, stream fusion
+│   ├── audio.rs              # symphonia decoding, Kaiser–Bessel resampling, RAM/UNC guards
+│   ├── descriptors.rs        # NOLA-safe iSTFT, RMS, ZCR, centroid/bandwidth/rolloff/flatness, power_to_db
+│   ├── mel.rs                # Slaney/HTK Mel filterbank, melspectrogram, DCT-II MFCC, onset_strength
+│   ├── rhythm.rs             # Tempo (log-prior), Ellis DP beat_track, octave spectral_contrast
+│   ├── effects.rs            # Silence trimming, local-regression delta, safe RMS normalization
+│   ├── cqt.rs                # Microtonal Constant-Q Transform (arbitrary bins_per_octave)
+│   ├── phase_vocoder.rs      # Complex STFT phase vocoder time-stretching
+│   └── extras.rs             # amplitude_to_db, preemphasis/deemphasis, onset_detect
+├── python/compat.py          # Drop-in librosa-style shim & pure-NumPy dual oracle
+├── frugal_dsp.pyi            # Complete type stubs (34 functions)
+├── tests/                    # Smoke, red-team & Waves 1–7 parity test suites
+├── assets/                   # Light/dark SVG logos, favicon & architecture diagram
+├── docs/                     # Flat Diátaxis docs (Tutorial, How-To, API, Explanation)
+├── paper/                    # Camera-ready 8-page preprint & LaTeX sources
+└── .github/workflows/        # Multi-OS CI (Linux/macOS/Windows) & abi3 wheels
 ```
 
 ---

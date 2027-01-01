@@ -341,3 +341,184 @@ def efficiency_card_latex(
         "\\end{tabular}\n"
         "\\end{table}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Drop-in librosa-named wrappers (Waves 1–7)
+# ---------------------------------------------------------------------------
+
+
+def istft(
+    stft_matrix: np.ndarray,
+    *,
+    hop_length: int = 512,
+    win_length: int | None = None,
+    length: int | None = None,
+) -> np.ndarray:
+    """Overlap-add inverse STFT with NOLA normalization (`(n_bins, n_frames)` input)."""
+    mat = np.ascontiguousarray(stft_matrix, dtype=np.complex128)
+    n_fft = (mat.shape[0] - 1) * 2
+    return frugal_dsp.istft_hann_irfft_rs(mat, n_fft, hop_length, win_length, length)
+
+
+def rms(y: np.ndarray, *, frame_length: int = 2048, hop_length: int = 512) -> np.ndarray:
+    return frugal_dsp.rms_rs(np.ascontiguousarray(y, dtype=np.float64), frame_length, hop_length)
+
+
+def zero_crossing_rate(
+    y: np.ndarray, *, frame_length: int = 2048, hop_length: int = 512
+) -> np.ndarray:
+    return frugal_dsp.zero_crossing_rate_rs(
+        np.ascontiguousarray(y, dtype=np.float64), frame_length, hop_length
+    )
+
+
+def spectral_centroid(S: np.ndarray, *, sr: int = 22050, n_fft: int = 2048) -> np.ndarray:
+    return frugal_dsp.spectral_centroid_rs(np.ascontiguousarray(S, dtype=np.float64), sr, n_fft)
+
+
+def spectral_bandwidth(
+    S: np.ndarray, *, sr: int = 22050, n_fft: int = 2048, p: float = 2.0
+) -> np.ndarray:
+    return frugal_dsp.spectral_bandwidth_rs(
+        np.ascontiguousarray(S, dtype=np.float64), sr, n_fft, p
+    )
+
+
+def spectral_rolloff(
+    S: np.ndarray, *, sr: int = 22050, n_fft: int = 2048, roll_percent: float = 0.85
+) -> np.ndarray:
+    return frugal_dsp.spectral_rolloff_rs(
+        np.ascontiguousarray(S, dtype=np.float64), sr, n_fft, roll_percent
+    )
+
+
+def spectral_flatness(S: np.ndarray, *, amin: float = 1e-10) -> np.ndarray:
+    return frugal_dsp.spectral_flatness_rs(np.ascontiguousarray(S, dtype=np.float64), amin)
+
+
+def spectral_contrast(
+    S: np.ndarray,
+    *,
+    sr: int = 22050,
+    n_fft: int = 2048,
+    fmin: float = 200.0,
+    n_bands: int = 6,
+    quantile: float = 0.02,
+) -> np.ndarray:
+    return frugal_dsp.spectral_contrast_rs(
+        np.ascontiguousarray(S, dtype=np.float64), sr, n_fft, fmin, n_bands, quantile
+    )
+
+
+def power_to_db(
+    S: np.ndarray, *, ref: float = 1.0, amin: float = 1e-10, top_db: float | None = 80.0
+) -> np.ndarray:
+    arr = np.asarray(S, dtype=np.float64)
+    flat = frugal_dsp.power_to_db_rs(np.ascontiguousarray(arr.ravel()), ref, amin, top_db)
+    return flat.reshape(arr.shape)
+
+
+def amplitude_to_db(
+    S: np.ndarray, *, ref: float = 1.0, amin: float = 1e-5, top_db: float | None = 80.0
+) -> np.ndarray:
+    arr = np.asarray(S, dtype=np.float64)
+    flat = frugal_dsp.amplitude_to_db_rs(np.ascontiguousarray(arr.ravel()), ref, amin, top_db)
+    return flat.reshape(arr.shape)
+
+
+def melspectrogram(
+    S: np.ndarray,
+    *,
+    sr: int = 22050,
+    n_fft: int = 2048,
+    n_mels: int = 128,
+    fmin: float = 0.0,
+    fmax: float | None = None,
+    htk: bool = False,
+) -> np.ndarray:
+    return frugal_dsp.melspectrogram_rs(
+        np.ascontiguousarray(S, dtype=np.float64), sr, n_fft, n_mels, fmin, fmax, htk, True
+    )
+
+
+def mfcc(S_mel: np.ndarray, *, n_mfcc: int = 20, amin: float = 1e-10) -> np.ndarray:
+    return frugal_dsp.mfcc_rs(np.ascontiguousarray(S_mel, dtype=np.float64), n_mfcc, amin)
+
+
+def onset_strength(S: np.ndarray, *, amin: float = 1e-10) -> np.ndarray:
+    return frugal_dsp.onset_strength_rs(np.ascontiguousarray(S, dtype=np.float64), amin)
+
+
+def onset_detect(
+    onset_envelope: np.ndarray, *, threshold: float = 0.1, wait: int = 5
+) -> list[int]:
+    return frugal_dsp.onset_detect_rs(
+        np.ascontiguousarray(onset_envelope, dtype=np.float64), threshold, wait
+    )
+
+
+def tempo(
+    onset_envelope: np.ndarray,
+    *,
+    sr: int = 22050,
+    hop_length: int = 512,
+    start_bpm: float = 120.0,
+) -> float:
+    return frugal_dsp.tempo_rs(
+        np.ascontiguousarray(onset_envelope, dtype=np.float64), sr, hop_length, start_bpm, 40.0, 240.0
+    )
+
+
+def beat_track(
+    onset_envelope: np.ndarray,
+    *,
+    sr: int = 22050,
+    hop_length: int = 512,
+    bpm: float | None = None,
+    tightness: float = 100.0,
+) -> tuple[float, list[int]]:
+    est_bpm = bpm if bpm is not None else tempo(onset_envelope, sr=sr, hop_length=hop_length)
+    beats = frugal_dsp.beat_track_rs(
+        np.ascontiguousarray(onset_envelope, dtype=np.float64), sr, hop_length, est_bpm, tightness
+    )
+    return est_bpm, beats
+
+
+def trim(
+    y: np.ndarray, *, top_db: float = 60.0, frame_length: int = 2048, hop_length: int = 512
+) -> tuple[np.ndarray, tuple[int, int]]:
+    trimmed, s, e = frugal_dsp.trim_silence_rs(
+        np.ascontiguousarray(y, dtype=np.float64), top_db, frame_length, hop_length
+    )
+    return trimmed, (s, e)
+
+
+def delta(data: np.ndarray, *, width: int = 9) -> np.ndarray:
+    return frugal_dsp.delta_features_rs(np.ascontiguousarray(data, dtype=np.float64), width)
+
+
+def cqt(
+    y: np.ndarray,
+    *,
+    sr: int = 22050,
+    hop_length: int = 512,
+    fmin: float = 32.70319566,
+    n_bins: int = 84,
+    bins_per_octave: int = 12,
+) -> np.ndarray:
+    return frugal_dsp.cqt_mag_rs(
+        np.ascontiguousarray(y, dtype=np.float64), sr, hop_length, fmin, n_bins, bins_per_octave, 1.0
+    )
+
+
+def phase_vocoder(D: np.ndarray, *, rate: float, hop_length: int = 512) -> np.ndarray:
+    return frugal_dsp.phase_vocoder_rs(np.ascontiguousarray(D, dtype=np.complex128), hop_length, rate)
+
+
+def preemphasis(y: np.ndarray, *, coef: float = 0.97) -> np.ndarray:
+    return frugal_dsp.preemphasis_rs(np.ascontiguousarray(y, dtype=np.float64), coef)
+
+
+def deemphasis(y: np.ndarray, *, coef: float = 0.97) -> np.ndarray:
+    return frugal_dsp.deemphasis_rs(np.ascontiguousarray(y, dtype=np.float64), coef)

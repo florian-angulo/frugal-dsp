@@ -1,14 +1,20 @@
 # `frugal-dsp` — Flat API Reference
 
-One page. Four sections. Zero nested sub-modules. Every function exported by `frugal_dsp` (`v0.1.1`) is documented below with exact signatures, defaults, return types, and examples.
+One page. Zero nested sub-modules. All **34 safe Rust (`0 unsafe`) functions** exported by `frugal_dsp` (`v0.1.1`) are documented below with exact signatures, defaults, return types, and examples.
 
 | Group | Functions |
 | :--- | :--- |
 | **1. Audio I/O** | [`decode_audio_mono`](#decode_audio_mono) |
 | **2. Pitch Tracking** | [`track_f0_cmndf_rs`](#track_f0_cmndf_rs) · [`track_f0_pyin_viterbi_rs`](#track_f0_pyin_viterbi_rs) · [`smooth_f0_median_rs`](#smooth_f0_median_rs) |
 | **3. Continuous Harmony (S¹)** | [`compute_hpcp_counts_rs`](#compute_hpcp_counts_rs) · [`circular_local_maxima_prominence_rs`](#circular_local_maxima_prominence_rs) |
-| **4. Spectral & Separation** | [`stft_hann_rfft_rs`](#stft_hann_rfft_rs) · [`istft_hann_irfft_rs`](#istft_hann_irfft_rs) · [`hpss_harmonic_mask_rs`](#hpss_harmonic_mask_rs) · [`reassigned_stft_freqs_rs`](#reassigned_stft_freqs_rs) · [`stream_artifact_spectral_rs`](#stream_artifact_spectral_rs) · [`power_to_db_rs`](#power_to_db_rs) |
-| **5. Time & Spectral Descriptors** | [`rms_rs`](#rms_rs) · [`zero_crossing_rate_rs`](#zero_crossing_rate_rs) · [`spectral_centroid_rs`](#spectral_centroid_rs) · [`spectral_bandwidth_rs`](#spectral_bandwidth_rs) · [`spectral_rolloff_rs`](#spectral_rolloff_rs) · [`spectral_flatness_rs`](#spectral_flatness_rs) |
+| **4. Spectral & Separation** | [`stft_hann_rfft_rs`](#stft_hann_rfft_rs) · [`hpss_harmonic_mask_rs`](#hpss_harmonic_mask_rs) · [`reassigned_stft_freqs_rs`](#reassigned_stft_freqs_rs) · [`stream_artifact_spectral_rs`](#stream_artifact_spectral_rs) |
+| **5. Time & Spectral Descriptors** | [`istft_hann_irfft_rs`](#5-time--spectral-descriptors-wave-1) · `rms_rs` · `zero_crossing_rate_rs` · `spectral_centroid_rs` · `spectral_bandwidth_rs` · `spectral_rolloff_rs` · `spectral_flatness_rs` · `power_to_db_rs` |
+| **6. Mel, MFCC & Onset** | [`mel_filterbank_rs`](#6-mel-mfcc--onset-strength-wave-2) · `melspectrogram_rs` · `mfcc_rs` · `onset_strength_rs` |
+| **7. Rhythm & Contrast** | [`tempo_rs`](#7-rhythm--spectral-contrast-wave-3) · `beat_track_rs` · `spectral_contrast_rs` |
+| **8. Utilities & Delta** | [`trim_silence_rs`](#8-utilities--temporal-delta-wave-4) · `delta_features_rs` · `normalize_rms_rs` |
+| **9. Constant-Q Transform** | [`cqt_mag_rs`](#9-constant-q-transform-wave-5) |
+| **10. Phase Vocoder** | [`phase_vocoder_rs`](#10-phase-vocoder-wave-6) |
+| **11. Filters, dB & Onset Detect** | [`amplitude_to_db_rs`](#11-filters-db-conversion--onset-detection-wave-7) · `preemphasis_rs` · `deemphasis_rs` · `onset_detect_rs` |
 
 > **Parity guarantee:** All numerical kernels match the pure-NumPy dual oracle in `python/compat.py` within `atol <= 1e-6`.
 > **Input array type:** `RealArray1D` accepts 1D contiguous `float64`, `float32`, `int64`, or `int32` NumPy arrays.

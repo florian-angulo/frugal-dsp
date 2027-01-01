@@ -27,5 +27,5 @@ symphonia = { version = "0.5", default-features = false, features = ["ogg", "vor
 
 [profile.release]
 opt-level = 3
-lto = "thin"
-codegen-units = 1
+lto = false
+codegen-units = 16
