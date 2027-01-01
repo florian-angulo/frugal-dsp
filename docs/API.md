@@ -220,7 +220,15 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ## Scope vs. `librosa`
 
-`frugal-dsp` now exports **22 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `cqt`/`vqt`, `beat_track`, `effects.*`, and `display.*`.
+`frugal-dsp` now exports **25 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `cqt`/`vqt`, `effects.*`, and `display.*`.
+
+---
+
+## 7. Rhythm & Spectral Contrast (Wave 3)
+
+- **`tempo_rs(onset_env, sr, hop_length, start_bpm=120.0, bpm_min=40.0, bpm_max=240.0)`** — Global BPM estimate via lag autocorrelation with a Gaussian log-tempo prior (reduces half/double-time errors).
+- **`beat_track_rs(onset_env, sr, hop_length, bpm, tightness=100.0)`** — Ellis dynamic-programming beat tracker returning sorted beat frame indices.
+- **`spectral_contrast_rs(mag, sr, n_fft, fmin=200.0, n_bands=6, quantile=0.02)`** — Octave-band peak-minus-valley contrast in dB (`0.0` on silent bands instead of `NaN`/`-Inf`).
 
 ---
 

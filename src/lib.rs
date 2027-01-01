@@ -6,6 +6,7 @@ mod audio;
 mod descriptors;
 mod dsp;
 mod mel;
+mod rhythm;
 
 use audio::AudioError;
 use dsp::CircularPeak;
@@ -905,6 +906,61 @@ fn onset_strength_rs<'py>(
     Ok(mel::onset_strength(slice, shape[0], shape[1], amin).into_pyarray(py))
 }
 
+#[pyfunction]
+#[pyo3(signature = (onset_env, sr, hop_length, start_bpm = 120.0, bpm_min = 40.0, bpm_max = 240.0))]
+fn tempo_rs(
+    onset_env: PyReadonlyArray1<'_, f64>,
+    sr: u32,
+    hop_length: usize,
+    start_bpm: f64,
+    bpm_min: f64,
+    bpm_max: f64,
+) -> PyResult<f64> {
+    let slice = onset_env
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("onset_env doit être un tableau NumPy 1D contigu."))?;
+    Ok(rhythm::estimate_tempo(slice, sr, hop_length, start_bpm, bpm_min, bpm_max))
+}
+
+#[pyfunction]
+#[pyo3(signature = (onset_env, sr, hop_length, bpm, tightness = 100.0))]
+fn beat_track_rs(
+    onset_env: PyReadonlyArray1<'_, f64>,
+    sr: u32,
+    hop_length: usize,
+    bpm: f64,
+    tightness: f64,
+) -> PyResult<Vec<usize>> {
+    let slice = onset_env
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("onset_env doit être un tableau NumPy 1D contigu."))?;
+    Ok(rhythm::beat_track(slice, sr, hop_length, bpm, tightness))
+}
+
+#[pyfunction]
+#[pyo3(signature = (mag, sr, n_fft, fmin = 200.0, n_bands = 6, quantile = 0.02))]
+fn spectral_contrast_rs<'py>(
+    py: Python<'py>,
+    mag: PyReadonlyArray2<'py, f64>,
+    sr: u32,
+    n_fft: usize,
+    fmin: f64,
+    n_bands: usize,
+    quantile: f64,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let shape = mag.shape();
+    let (n_bins, n_frames) = (shape[0], shape[1]);
+    let slice = mag
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+    let data = rhythm::spectral_contrast(slice, n_bins, n_frames, sr, n_fft, fmin, n_bands, quantile);
+    PyArray2::from_vec2(
+        py,
+        &data.chunks(n_frames).map(|r| r.to_vec()).collect::<Vec<_>>(),
+    )
+    .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
 #[pymodule]
 fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(decode_audio_mono, m)?)?;
@@ -929,5 +985,8 @@ fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(melspectrogram_rs, m)?)?;
     m.add_function(wrap_pyfunction!(mfcc_rs, m)?)?;
     m.add_function(wrap_pyfunction!(onset_strength_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(tempo_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(beat_track_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(spectral_contrast_rs, m)?)?;
     Ok(())
 }

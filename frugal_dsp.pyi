@@ -163,3 +163,26 @@ def onset_strength_rs(
     mag: NDArray[np.float64],
     amin: float | None = 1e-10,
 ) -> NDArray[np.float64]: ...
+def tempo_rs(
+    onset_env: NDArray[np.float64],
+    sr: int,
+    hop_length: int,
+    start_bpm: float | None = 120.0,
+    bpm_min: float | None = 40.0,
+    bpm_max: float | None = 240.0,
+) -> float: ...
+def beat_track_rs(
+    onset_env: NDArray[np.float64],
+    sr: int,
+    hop_length: int,
+    bpm: float,
+    tightness: float | None = 100.0,
+) -> list[int]: ...
+def spectral_contrast_rs(
+    mag: NDArray[np.float64],
+    sr: int,
+    n_fft: int,
+    fmin: float | None = 200.0,
+    n_bands: int | None = 6,
+    quantile: float | None = 0.02,
+) -> NDArray[np.float64]: ...
