@@ -295,3 +295,293 @@ def spec_f0_overlay_svg(
                     overlay.append(f'<polyline fill="none" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" points="{pstr}"/>')
 
     return base[:-6] + "".join(overlay) + "</svg>"
+
+
+def _diverging_ramp(t: float) -> str:
+    """Zero-centered CVD-safe diverging ramp in [-1, 1]: deep blue -> paper -> warm rust."""
+    t = max(-1.0, min(1.0, float(t)))
+    if t < 0.0:
+        u = -t
+        r = int(252 + u * (0 - 252))
+        g = int(251 + u * (68 - 251))
+        b = int(247 + u * (136 - 247))
+    else:
+        u = t
+        r = int(252 + u * (184 - 252))
+        g = int(251 + u * (71 - 251))
+        b = int(247 + u * (0 - 247))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def hpss_split_svg(
+    S_harm_db: np.ndarray,
+    S_perc_db: np.ndarray,
+    *,
+    width: int = 820,
+    panel_height: int = 180,
+) -> str:
+    """Stacked Harmonic vs. Percussive spectrogram comparison SVG."""
+    h_svg = specshow_svg(S_harm_db, width=width, height=panel_height, title="HPSS — Harmonic Component (dB)")
+    p_svg = specshow_svg(S_perc_db, width=width, height=panel_height, title="HPSS — Percussive Component (dB)")
+    gap = 12
+    total_h = panel_height * 2 + gap
+    # Strip outer <svg ...> and </svg> wrappers to compose cleanly
+    inner_h = h_svg[h_svg.find(">") + 1 : -6]
+    inner_p = p_svg[p_svg.find(">") + 1 : -6]
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {total_h}" '
+        f'width="{width}" height="{total_h}" role="img" aria-label="HPSS Harmonic vs Percussive">'
+        f"<g>{inner_h}</g>"
+        f'<g transform="translate(0,{panel_height + gap})">{inner_p}</g>'
+        "</svg>"
+    )
+
+
+def mel_filterbank_svg(
+    fb: np.ndarray,
+    sr: int,
+    n_fft: int,
+    *,
+    width: int = 820,
+    height: int = 190,
+    title: str = "Triangular Mel Filterbank",
+) -> str:
+    """Plot overlapping triangular Mel filter bands `(n_mels, n_bins)` across frequency (Hz)."""
+    mat = np.asarray(fb, dtype=np.float64)
+    pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 26
+    plot_w = max(10, width - pad_l - pad_r)
+    plot_h = max(10, height - pad_t - pad_b)
+    safe_title = html.escape(title)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{safe_title}"></svg>'
+
+    n_mels, n_bins = mat.shape
+    finite = mat[np.isfinite(mat)]
+    vmax = float(np.max(finite)) if finite.size else 1.0
+    if vmax <= 1e-18:
+        vmax = 1.0
+    nyq = max(1.0, float(sr) * 0.5)
+    palette = ["#004488", "#134e4a", "#b84700", "#4a305c"]
+
+    paths: list[str] = []
+    for m in range(n_mels):
+        row = mat[m]
+        pts: list[str] = []
+        for k in range(n_bins):
+            v = row[k]
+            if not np.isfinite(v):
+                continue
+            if v > 0.0 or (k > 0 and row[k - 1] > 0.0) or (k + 1 < n_bins and row[k + 1] > 0.0):
+                x = pad_l + (k / max(1, n_bins - 1)) * plot_w
+                y = pad_t + plot_h - (max(0.0, v) / vmax) * plot_h
+                pts.append(f"{x:.1f},{y:.1f}")
+        if len(pts) >= 2:
+            col = palette[m % len(palette)]
+            paths.append(f'<polyline fill="none" stroke="{col}" stroke-width="1.2" stroke-opacity="0.85" points="{" ".join(pts)}"/>')
+
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" role="img" aria-label="{safe_title}">'
+        f'<rect width="{width}" height="{height}" rx="2" fill="{_BG}" stroke="{_BORDER}"/>'
+        f'<rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" fill="{_SURFACE}" stroke="{_BORDER}"/>'
+        f'<text x="{pad_l}" y="20" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="{_INK}">{safe_title} ({n_mels} bands)</text>'
+        + "".join(paths)
+        + f'<text x="{pad_l}" y="{height - 8}" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="{_MUTED}">0 Hz</text>'
+        f'<text x="{pad_l + plot_w}" y="{height - 8}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="{_MUTED}">{nyq:.0f} Hz (n_fft={n_fft})</text>'
+        "</svg>"
+    )
+
+
+def mfcc_delta_svg(
+    mfcc: np.ndarray,
+    *,
+    delta: np.ndarray | None = None,
+    width: int = 820,
+    height: int = 200,
+    title: str = "MFCC (Zero-Centered Diverging)",
+    max_cols: int = 120,
+) -> str:
+    """Render signed MFCC (and optional delta) with a zero-centered blue/paper/rust diverging ramp."""
+    def _panel(mat_in: np.ndarray, panel_title: str) -> str:
+        mat = np.asarray(mat_in, dtype=np.float64)
+        pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 26
+        plot_w = max(10, width - pad_l - pad_r)
+        plot_h = max(10, height - pad_t - pad_b)
+        st = html.escape(panel_title)
+        if mat.ndim != 2 or mat.size == 0:
+            return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+        nr, nc_full = mat.shape
+        c_idx = np.linspace(0, nc_full - 1, min(max_cols, nc_full), dtype=int)
+        sub = mat[:, c_idx]
+        finite = sub[np.isfinite(sub)]
+        amax = float(np.max(np.abs(finite))) if finite.size else 1.0
+        if amax <= 1e-18:
+            amax = 1.0
+        nc = sub.shape[1]
+        cw = plot_w / nc
+        ch = plot_h / nr
+        cells: list[str] = []
+        for r in range(nr):
+            y = pad_t + plot_h - (r + 1) * ch
+            for c in range(nc):
+                v = sub[r, c]
+                t = 0.0 if not np.isfinite(v) else (v / amax)
+                cells.append(
+                    f'<rect x="{pad_l + c * cw:.1f}" y="{y:.1f}" width="{cw + 0.4:.1f}" height="{ch + 0.4:.1f}" fill="{_diverging_ramp(t)}"/>'
+                )
+        return (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+            f'width="{width}" height="{height}" role="img" aria-label="{st}">'
+            f'<rect width="{width}" height="{height}" rx="2" fill="{_BG}" stroke="{_BORDER}"/>'
+            f'<text x="{pad_l}" y="20" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="{_INK}">{st}</text>'
+            + "".join(cells)
+            + f'<rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" fill="none" stroke="{_INK}" stroke-width="0.8"/>'
+            f'<text x="{pad_l}" y="{height - 8}" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="{_MUTED}">-{amax:.2f} (blue) · 0 · +{amax:.2f} (rust)</text>'
+            "</svg>"
+        )
+
+    top = _panel(mfcc, title)
+    if delta is None:
+        return top
+    bot = _panel(delta, f"{title} — Temporal Delta")
+    gap = 12
+    total_h = height * 2 + gap
+    in_t = top[top.find(">") + 1 : -6]
+    in_b = bot[bot.find(">") + 1 : -6]
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {total_h}" '
+        f'width="{width}" height="{total_h}" role="img" aria-label="{html.escape(title)}">'
+        f"<g>{in_t}</g>"
+        f'<g transform="translate(0,{height + gap})">{in_b}</g>'
+        "</svg>"
+    )
+
+
+def cqt_pitch_svg(
+    C_db: np.ndarray,
+    *,
+    fmin: float = 32.70319566,
+    bins_per_octave: int = 12,
+    width: int = 820,
+    height: int = 240,
+    title: str = "Constant-Q Spectrogram (Log-Frequency)",
+) -> str:
+    """Render a CQT spectrogram with labeled octave reference grid lines."""
+    base = specshow_svg(C_db, width=width, height=height, title=title)
+    mat = np.asarray(C_db, dtype=np.float64)
+    if mat.ndim != 2 or mat.size == 0 or bins_per_octave <= 0 or not base.endswith("</svg>"):
+        return base
+    n_bins = mat.shape[0]
+    pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 26
+    plot_w = max(10, width - pad_l - pad_r)
+    plot_h = max(10, height - pad_t - pad_b)
+    guides: list[str] = []
+    for b in range(0, n_bins, bins_per_octave):
+        freq = fmin * (2.0 ** (b / float(bins_per_octave)))
+        y = pad_t + plot_h - (b / max(1, n_bins - 1)) * plot_h
+        guides.append(
+            f'<line x1="{pad_l}" y1="{y:.1f}" x2="{pad_l + plot_w}" y2="{y:.1f}" '
+            f'stroke="#ffffff" stroke-opacity="0.45" stroke-width="0.9" stroke-dasharray="3 3"/>'
+        )
+        guides.append(
+            f'<text x="{pad_l - 4}" y="{y + 3:.1f}" text-anchor="end" '
+            f'font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{_MUTED}">{freq:.0f}Hz</text>'
+        )
+    return base[:-6] + "".join(guides) + "</svg>"
+
+
+def onset_beat_svg(
+    onset_env: np.ndarray,
+    *,
+    onsets: list[int] | np.ndarray | None = None,
+    beats: list[int] | np.ndarray | None = None,
+    bpm: float | None = None,
+    width: int = 820,
+    height: int = 175,
+    title: str = "Onset Strength & Beat Grid",
+) -> str:
+    """Render onset-strength envelope with distinct onset pins (rust) and beat grid (blue)."""
+    label = f"{title} ({bpm:.1f} BPM)" if bpm is not None and np.isfinite(bpm) else title
+    base = curve_svg(onset_env, markers=onsets, width=width, height=height, title=label)
+    if beats is None or not base.endswith("</svg>"):
+        return base
+    n = np.asarray(onset_env).size
+    if n < 2:
+        return base
+    pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 26
+    plot_w = max(10, width - pad_l - pad_r)
+    plot_h = max(10, height - pad_t - pad_b)
+    blines: list[str] = []
+    for idx in beats:
+        if 0 <= int(idx) < n:
+            mx = pad_l + (int(idx) / (n - 1)) * plot_w
+            blines.append(
+                f'<line x1="{mx:.1f}" y1="{pad_t}" x2="{mx:.1f}" y2="{pad_t + plot_h}" '
+                f'stroke="#004488" stroke-width="1.6" stroke-opacity="0.85"/>'
+            )
+    return base[:-6] + "".join(blines) + "</svg>"
+
+
+def spectral_descriptors_panel_svg(
+    centroid: np.ndarray,
+    *,
+    bandwidth: np.ndarray | None = None,
+    rolloff: np.ndarray | None = None,
+    flatness: np.ndarray | None = None,
+    rms: np.ndarray | None = None,
+    width: int = 820,
+    panel_height: int = 135,
+) -> str:
+    """Synchronized multi-track editorial SVG stacking centroid, bandwidth, roll-off, flatness, and RMS."""
+    tracks: list[tuple[str, np.ndarray, str]] = [("Spectral Centroid", centroid, " Hz")]
+    if bandwidth is not None:
+        tracks.append(("Spectral Bandwidth", bandwidth, " Hz"))
+    if rolloff is not None:
+        tracks.append(("Spectral Roll-Off", rolloff, " Hz"))
+    if flatness is not None:
+        tracks.append(("Spectral Flatness", flatness, ""))
+    if rms is not None:
+        tracks.append(("RMS Energy", rms, ""))
+
+    gap = 10
+    total_h = len(tracks) * panel_height + max(0, len(tracks) - 1) * gap
+    groups: list[str] = []
+    for idx, (tname, arr, unit) in enumerate(tracks):
+        sub = curve_svg(arr, width=width, height=panel_height, title=tname, unit=unit)
+        inner = sub[sub.find(">") + 1 : -6]
+        groups.append(f'<g transform="translate(0,{idx * (panel_height + gap)})">{inner}</g>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {total_h}" '
+        f'width="{width}" height="{total_h}" role="img" aria-label="Spectral Descriptors Panel">'
+        + "".join(groups)
+        + "</svg>"
+    )
+
+
+def trim_bounds_svg(
+    y: np.ndarray,
+    sr: int,
+    start_idx: int,
+    end_idx: int,
+    *,
+    width: int = 820,
+    height: int = 180,
+    title: str = "Trim Silence Bounds",
+) -> str:
+    """Render waveform with shaded trimmed silence regions and start/end boundary markers."""
+    base = waveshow_svg(y, sr, width=width, height=height, title=title)
+    n = np.asarray(y).size
+    if n < 2 or not base.endswith("</svg>"):
+        return base
+    pad_l, pad_r, pad_t, pad_b = 46, 20, 32, 28
+    plot_w = max(10, width - pad_l - pad_r)
+    plot_h = max(10, height - pad_t - pad_b)
+    x_s = pad_l + (max(0, min(n, start_idx)) / (n - 1)) * plot_w
+    x_e = pad_l + (max(0, min(n, end_idx)) / (n - 1)) * plot_w
+    shades = (
+        f'<rect x="{pad_l:.1f}" y="{pad_t}" width="{max(0.0, x_s - pad_l):.1f}" height="{plot_h}" fill="#141412" fill-opacity="0.12"/>'
+        f'<rect x="{x_e:.1f}" y="{pad_t}" width="{max(0.0, pad_l + plot_w - x_e):.1f}" height="{plot_h}" fill="#141412" fill-opacity="0.12"/>'
+        f'<line x1="{x_s:.1f}" y1="{pad_t}" x2="{x_s:.1f}" y2="{pad_t + plot_h}" stroke="#b84700" stroke-width="1.8"/>'
+        f'<line x1="{x_e:.1f}" y1="{pad_t}" x2="{x_e:.1f}" y2="{pad_t + plot_h}" stroke="#b84700" stroke-width="1.8"/>'
+    )
+    return base[:-6] + shades + "</svg>"
