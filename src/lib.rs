@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Bindings PyO3 pour le micro-noyau Rust `frugal_dsp`.
+#![allow(clippy::too_many_arguments, clippy::needless_range_loop)]
 
 mod advanced;
 mod audio;
