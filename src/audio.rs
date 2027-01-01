@@ -37,6 +37,13 @@ fn validate_audio_path(path_str: &str) -> Result<&Path, AudioError> {
             "Chemin audio vide ou contenant un octet nul.".into(),
         ));
     }
+    // Rejet explicite de tout chemin UNC/réseau sur toutes les plateformes (Windows, macOS, Linux)
+    if path_str.starts_with(r"\\") || path_str.starts_with("//") {
+        return Err(AudioError::Invalid(format!(
+            "Préfixe de chemin non autorisé (UNC/réseau) : {path_str}"
+        )));
+    }
+
     // Rejet explicite de tout segment ".." sur '/' ou '\' (y compris sous \\?\)
     for seg in path_str.split(['/', '\\']) {
         if seg == ".." {
