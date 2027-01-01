@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="frugal-dsp logo" width="480" />
+</p>
+
 # frugal-dsp
 
 **A safe Rust micro-kernel (`0 unsafe`) with a pure-NumPy dual oracle for frugal Music Information Retrieval and bioacoustics.**
