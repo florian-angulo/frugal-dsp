@@ -1,0 +1,222 @@
+# `frugal-dsp` — Flat API Reference
+
+One page. Four sections. Zero nested sub-modules. Every function exported by `frugal_dsp` (`v0.1.1`) is documented below with exact signatures, defaults, return types, and examples.
+
+| Group | Functions |
+| :--- | :--- |
+| **1. Audio I/O** | [`decode_audio_mono`](#decode_audio_mono) |
+| **2. Pitch Tracking** | [`track_f0_cmndf_rs`](#track_f0_cmndf_rs) · [`track_f0_pyin_viterbi_rs`](#track_f0_pyin_viterbi_rs) · [`smooth_f0_median_rs`](#smooth_f0_median_rs) |
+| **3. Continuous Harmony (S¹)** | [`compute_hpcp_counts_rs`](#compute_hpcp_counts_rs) · [`circular_local_maxima_prominence_rs`](#circular_local_maxima_prominence_rs) |
+| **4. Spectral & Separation** | [`stft_hann_rfft_rs`](#stft_hann_rfft_rs) · [`hpss_harmonic_mask_rs`](#hpss_harmonic_mask_rs) · [`reassigned_stft_freqs_rs`](#reassigned_stft_freqs_rs) · [`stream_artifact_spectral_rs`](#stream_artifact_spectral_rs) |
+
+> **Parity guarantee:** All numerical kernels match the pure-NumPy dual oracle in `python/compat.py` within `atol <= 1e-6`.
+> **Input array type:** `RealArray1D` accepts 1D contiguous `float64`, `float32`, `int64`, or `int32` NumPy arrays.
+
+---
+
+## 1. Audio I/O
+
+### `decode_audio_mono`
+
+```python
+decode_audio_mono(path: str, target_sr: int | None = 22050) -> NDArray[np.float64]
+```
+
+Decodes `WAV`, `FLAC`, `OGG/Vorbis`, `MP3`, or `PCM` files into a mono `float64` waveform without invoking `ffmpeg`, with built-in path-traversal and RAM-cap guards and multi-stage Kaiser–Bessel resampling (`>75–81 dB` stopband rejection).
+
+- **`path`**: Local file path to decode.
+- **`target_sr`** *(default `22050`)*: Target sampling rate in Hz, or `None` to keep the native rate.
+- **Returns**: 1D `float64` mono waveform in `[-1.0, 1.0]`.
+
+```python
+import frugal_dsp
+y = frugal_dsp.decode_audio_mono("sample.flac", target_sr=22050)
+```
+
+---
+
+## 2. Pitch Tracking
+
+### `track_f0_cmndf_rs`
+
+```python
+track_f0_cmndf_rs(
+    signal: RealArray1D,
+    sr: int,
+    frame_length: int | None = 2048,
+    hop_length: int | None = 512,
+    fmin_hz: float | None = 65.0,
+    fmax_hz: float | None = 1200.0,
+    yin_threshold: float | None = 0.15,
+) -> tuple[NDArray[np.float64], NDArray[np.bool_]]
+```
+
+Estimates fundamental frequency (`f0`) using the YIN Cumulative Mean Normalized Difference Function (CMNDF).
+
+- **Returns**: `(f0_hz, voiced_mask)` — both 1D arrays of length `n_frames`.
+
+### `track_f0_pyin_viterbi_rs`
+
+```python
+track_f0_pyin_viterbi_rs(
+    signal: RealArray1D,
+    sr: int,
+    frame_length: int | None = 2048,
+    hop_length: int | None = 512,
+    fmin_hz: float | None = 65.0,
+    fmax_hz: float | None = 1200.0,
+    yin_threshold: float | None = 0.15,
+) -> tuple[NDArray[np.float64], NDArray[np.bool_]]
+```
+
+Sparse `O(TK²)` Viterbi **pYIN-Lite** pitch tracker. Avoids dense `O(TB²)` transition matrices and Numba JIT cold starts while preserving smooth octave-consistent contours.
+
+- **Returns**: `(f0_hz, voiced_mask)` — both 1D arrays of length `n_frames`.
+
+```python
+f0, voiced = frugal_dsp.track_f0_pyin_viterbi_rs(y, sr=22050)
+```
+
+### `smooth_f0_median_rs`
+
+```python
+smooth_f0_median_rs(
+    f0_hz: RealArray1D,
+    voiced_mask: NDArray[np.bool_],
+    window_frames: int | None = 9,
+    max_jump_cents: float | None = 80.0,
+) -> NDArray[np.float64]
+```
+
+Applies voiced-aware median smoothing to suppress isolated octave jumps while preserving vibrato and expressive pitch glides.
+
+- **`window_frames`** *(default `9`)*: Sliding median window size in frames.
+- **`max_jump_cents`** *(default `80.0`)*: Maximum allowed deviation in cents before correction.
+- **Returns**: 1D `float64` smoothed `f0` contour.
+
+---
+
+## 3. Continuous Harmony (S¹)
+
+### `compute_hpcp_counts_rs`
+
+```python
+compute_hpcp_counts_rs(
+    signal: RealArray1D,
+    sr: int,
+    ref_hz: float | None = 220.0,
+    n_fft: int | None = 8192,
+    hop_length: int | None = 1024,
+    fmin_hz: float | None = 80.0,
+    fmax_hz: float | None = 2400.0,
+    step_cents: float | None = 5.0,
+    n_bins: int | None = 240,
+    n_harmonics: int | None = 4,
+    harmonic_decay: float | None = 0.55,
+) -> tuple[NDArray[np.float64], int]
+```
+
+Computes a continuous Harmonic Pitch Class Profile (HPCP) on the circle `S¹` without forcing a 12-TET piano grid or `A4 = 440 Hz`.
+
+- **`ref_hz`** *(default `220.0`)*: Reference tuning frequency in Hz.
+- **`step_cents` / `n_bins`** *(default `5.0` / `240`)*: Angular resolution (`240 × 5 cents = 1200 cents`, one octave).
+- **Returns**: `(hpcp_counts, n_active_frames)`.
+
+### `circular_local_maxima_prominence_rs`
+
+```python
+circular_local_maxima_prominence_rs(
+    density: RealArray1D,
+) -> list[tuple[float, int, int, float, float]]
+```
+
+Exact `O(N)` circular peak-finding and topological prominence on `S¹` (handles wrap-around seamlessly across 0 / 1200 cents).
+
+- **Returns**: List of `(prominence, peak_idx, left_idx, left_val, right_val)` tuples sorted by prominence.
+
+---
+
+## 4. Spectral & Separation
+
+### `stft_hann_rfft_rs`
+
+```python
+stft_hann_rfft_rs(
+    signal: RealArray1D,
+    n_fft: int,
+    hop_length: int,
+    win_length: int | None = None,
+) -> NDArray[np.complex128]
+```
+
+Computes a Hann-windowed real-input Short-Time Fourier Transform via `rustfft`.
+
+- **Returns**: Complex STFT matrix of shape `(n_fft // 2 + 1, n_frames)` (`complex128`).
+
+### `hpss_harmonic_mask_rs`
+
+```python
+hpss_harmonic_mask_rs(
+    mag: NDArray[np.float64],
+    kernel_time: int | None = 17,
+    kernel_freq: int | None = 17,
+    power: float | None = 2.0,
+) -> NDArray[np.float64]
+```
+
+L1d-tiled 1D median Harmonic-Percussive Source Separation (HPSS) returning the soft harmonic Wiener mask in `[0, 1]`.
+
+- **Returns**: `float64` mask with the same shape as `mag`.
+
+### `reassigned_stft_freqs_rs`
+
+```python
+reassigned_stft_freqs_rs(
+    signal: RealArray1D,
+    sr: int,
+    n_fft: int | None = 2048,
+    hop_length: int | None = 512,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]
+```
+
+Two-FFT sub-cent Auger–Flandrin frequency reassignment.
+
+- **Returns**: `(magnitudes, instantaneous_freqs_hz)`.
+
+### `stream_artifact_spectral_rs`
+
+```python
+stream_artifact_spectral_rs(
+    signal: RealArray1D,
+    sr: int,
+    n_fft: int,
+    hop_length: int,
+    win_length: int | None = None,
+    hf_low_hz: float | None = None,
+    hf_high_hz: float | None = None,
+    lf_low_hz: float | None = None,
+    lf_high_hz: float | None = None,
+    frame_step: int | None = None,
+    active_rms_ratio: float | None = None,
+    compute_phase: bool | None = None,
+) -> tuple[
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    float,
+    float,
+    float,
+    float,
+    int,
+]
+```
+
+One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D STFT matrix).
+
+- **Returns**: `(hf_env, lf_env, phase_env, hf_peak, lf_peak, hf_ratio, lf_ratio, active_frames)`.
+
+---
+
+## Scope vs. `librosa`
+
+`frugal-dsp` is intentionally a **focused micro-kernel**, not a full clone of `librosa`. It does **not** yet implement `istft`, `melspectrogram`, `mfcc`, `cqt`/`vqt`, `onset_detect`, `beat_track`, `effects.*`, or `display.*`.

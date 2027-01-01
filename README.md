@@ -15,6 +15,7 @@
 [![Python](https://img.shields.io/badge/python-3.11%2B-B84700.svg)](pyproject.toml)
 [![Preprint](https://img.shields.io/badge/paper-8%20pages%20PDF-4A305C.svg)](paper/paper.pdf)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25870842-004488.svg)](https://doi.org/10.5281/zenodo.25870842)
+[![API Docs](https://img.shields.io/badge/docs-flat%20API%20reference-006B54.svg)](docs/API.md)
 
 `frugal-dsp` provides drop-in, low-overhead spectral and pitch analysis primitives designed to run at scale on a single commodity CPU core—without `ffmpeg` subprocesses, JIT cold starts, or mandatory 12-TET piano-grid quantization. A pure-NumPy implementation remains in-tree as both an executable specification (`atol <= 1e-6`) and a seamless runtime fallback.
 
@@ -80,6 +81,7 @@ frugal-dsp/
 ├── python/compat.py    # Pure-NumPy dual oracle & fallback
 ├── frugal_dsp.pyi      # Type stubs
 ├── tests/test_smoke.py # Parity & smoke tests
+├── docs/API.md         # Flat 1-page API reference (all 10 exported functions)
 ├── paper/              # Camera-ready 8-page preprint & LaTeX sources
 └── .github/workflows/  # CI & abi3 wheel build workflows
 ```
