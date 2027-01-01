@@ -5,6 +5,7 @@ mod advanced;
 mod audio;
 mod descriptors;
 mod dsp;
+mod mel;
 
 use audio::AudioError;
 use dsp::CircularPeak;
@@ -820,6 +821,90 @@ fn power_to_db_rs<'py>(
     Ok(descriptors::power_to_db(slice, ref_val, amin, top_db).into_pyarray(py))
 }
 
+#[pyfunction]
+#[pyo3(signature = (sr, n_fft, n_mels = 128, fmin = 0.0, fmax = None, htk = false, slaney_norm = true))]
+fn mel_filterbank_rs<'py>(
+    py: Python<'py>,
+    sr: u32,
+    n_fft: usize,
+    n_mels: usize,
+    fmin: f64,
+    fmax: Option<f64>,
+    htk: bool,
+    slaney_norm: bool,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let n_bins = n_fft / 2 + 1;
+    let f_hi = fmax.unwrap_or((sr as f64) * 0.5);
+    let data = mel::mel_filterbank(sr, n_fft, n_mels, fmin, f_hi, htk, slaney_norm);
+    PyArray2::from_vec2(
+        py,
+        &data.chunks(n_bins).map(|r| r.to_vec()).collect::<Vec<_>>(),
+    )
+    .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+#[pyfunction]
+#[pyo3(signature = (power, sr, n_fft, n_mels = 128, fmin = 0.0, fmax = None, htk = false, slaney_norm = true))]
+fn melspectrogram_rs<'py>(
+    py: Python<'py>,
+    power: PyReadonlyArray2<'py, f64>,
+    sr: u32,
+    n_fft: usize,
+    n_mels: usize,
+    fmin: f64,
+    fmax: Option<f64>,
+    htk: bool,
+    slaney_norm: bool,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let shape = power.shape();
+    let (n_bins, n_frames) = (shape[0], shape[1]);
+    let slice = power
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("power doit être un tableau NumPy 2D contigu."))?;
+    let f_hi = fmax.unwrap_or((sr as f64) * 0.5);
+    let data = mel::melspectrogram(slice, n_bins, n_frames, sr, n_fft, n_mels, fmin, f_hi, htk, slaney_norm);
+    PyArray2::from_vec2(
+        py,
+        &data.chunks(n_frames).map(|r| r.to_vec()).collect::<Vec<_>>(),
+    )
+    .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+#[pyfunction]
+#[pyo3(signature = (mel_power, n_mfcc = 20, amin = 1e-10))]
+fn mfcc_rs<'py>(
+    py: Python<'py>,
+    mel_power: PyReadonlyArray2<'py, f64>,
+    n_mfcc: usize,
+    amin: f64,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let shape = mel_power.shape();
+    let (n_mels, n_frames) = (shape[0], shape[1]);
+    let slice = mel_power
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("mel_power doit être un tableau NumPy 2D contigu."))?;
+    let data = mel::mfcc_from_mel(slice, n_mels, n_frames, n_mfcc, amin);
+    PyArray2::from_vec2(
+        py,
+        &data.chunks(n_frames).map(|r| r.to_vec()).collect::<Vec<_>>(),
+    )
+    .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+#[pyfunction]
+#[pyo3(signature = (mag, amin = 1e-10))]
+fn onset_strength_rs<'py>(
+    py: Python<'py>,
+    mag: PyReadonlyArray2<'py, f64>,
+    amin: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let shape = mag.shape();
+    let slice = mag
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+    Ok(mel::onset_strength(slice, shape[0], shape[1], amin).into_pyarray(py))
+}
+
 #[pymodule]
 fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(decode_audio_mono, m)?)?;
@@ -840,5 +925,9 @@ fn frugal_dsp(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(spectral_rolloff_rs, m)?)?;
     m.add_function(wrap_pyfunction!(spectral_flatness_rs, m)?)?;
     m.add_function(wrap_pyfunction!(power_to_db_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(mel_filterbank_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(melspectrogram_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(mfcc_rs, m)?)?;
+    m.add_function(wrap_pyfunction!(onset_strength_rs, m)?)?;
     Ok(())
 }

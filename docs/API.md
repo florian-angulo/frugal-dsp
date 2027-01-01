@@ -220,7 +220,16 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ## Scope vs. `librosa`
 
-`frugal-dsp` now exports **18 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `melspectrogram`, `mfcc`, `cqt`/`vqt`, `onset_detect`, `beat_track`, `effects.*`, and `display.*`.
+`frugal-dsp` now exports **22 safe Rust (`0 unsafe`) primitives**. Still open for future waves: `cqt`/`vqt`, `beat_track`, `effects.*`, and `display.*`.
+
+---
+
+## 6. Mel, MFCC & Onset Strength (Wave 2)
+
+- **`mel_filterbank_rs(sr, n_fft, n_mels=128, fmin=0.0, fmax=None, htk=False, slaney_norm=True)`** — Slaney-normalized triangular Mel filterbank `(n_mels, n_fft // 2 + 1)`, safe against zero-width bands.
+- **`melspectrogram_rs(power, sr, n_fft, n_mels=128, fmin=0.0, fmax=None, htk=False, slaney_norm=True)`** — Projects a power spectrogram onto the Mel filterbank in one pass (skips zero weights).
+- **`mfcc_rs(mel_power, n_mfcc=20, amin=1e-10)`** — Orthogonal DCT-II MFCCs from log-Mel power (zero SciPy dependency).
+- **`onset_strength_rs(mag, amin=1e-10)`** — Half-wave-rectified log-magnitude spectral flux onset envelope.
 
 ---
 

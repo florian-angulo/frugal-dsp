@@ -135,3 +135,31 @@ def power_to_db_rs(
     amin: float | None = 1e-10,
     top_db: float | None = 80.0,
 ) -> NDArray[np.float64]: ...
+def mel_filterbank_rs(
+    sr: int,
+    n_fft: int,
+    n_mels: int | None = 128,
+    fmin: float | None = 0.0,
+    fmax: float | None = None,
+    htk: bool | None = False,
+    slaney_norm: bool | None = True,
+) -> NDArray[np.float64]: ...
+def melspectrogram_rs(
+    power: NDArray[np.float64],
+    sr: int,
+    n_fft: int,
+    n_mels: int | None = 128,
+    fmin: float | None = 0.0,
+    fmax: float | None = None,
+    htk: bool | None = False,
+    slaney_norm: bool | None = True,
+) -> NDArray[np.float64]: ...
+def mfcc_rs(
+    mel_power: NDArray[np.float64],
+    n_mfcc: int | None = 20,
+    amin: float | None = 1e-10,
+) -> NDArray[np.float64]: ...
+def onset_strength_rs(
+    mag: NDArray[np.float64],
+    amin: float | None = 1e-10,
+) -> NDArray[np.float64]: ...
