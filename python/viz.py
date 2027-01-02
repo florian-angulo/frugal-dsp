@@ -1468,3 +1468,199 @@ def cymatics_mandala_svg(
         + f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="3" fill="#e8d5a3"/>'
         "</svg>"
     )
+
+
+def optical_soundtrack_svg(
+    y: np.ndarray,
+    *,
+    width: int = 860,
+    height: int = 190,
+    title: str = "35mm Variable-Area Optical Soundtrack (1927)",
+) -> str:
+    """Classic 1927 cinema 35mm filmstrip with sprocket holes and symmetrical variable-area optical audio track."""
+    sig = np.asarray(y, dtype=np.float64).ravel()
+    st = html.escape(title)
+    pl, pt, pw, ph = 26.0, 48.0, float(width - 52), float(height - 76)
+    mid = pt + ph * 0.5
+    # Authentic rectangular 35mm film sprockets along top & bottom edges
+    sprockets = "".join(
+        f'<rect x="{pl + i * 28:.1f}" y="{pt - 15:.1f}" width="14" height="9" rx="2" fill="#f5f0e1"/>'
+        f'<rect x="{pl + i * 28:.1f}" y="{pt + ph + 6:.1f}" width="14" height="9" rx="2" fill="#f5f0e1"/>'
+        for i in range(int(pw // 28))
+    )
+    poly = ""
+    if sig.size > 4:
+        n_cols = min(500, sig.size)
+        edges = np.linspace(0, sig.size, n_cols + 1, dtype=int)
+        fin = sig[np.isfinite(sig)]
+        peak = float(np.max(np.abs(fin))) if fin.size else 1.0
+        peak = peak if peak > 1e-18 else 1.0
+        top_p, bot_p = [], []
+        for i in range(n_cols):
+            seg = sig[edges[i] : max(edges[i] + 1, edges[i + 1])]
+            amp = float(np.sqrt(np.mean(seg * seg))) / peak if seg.size else 0.0
+            xx = pl + (i / max(1, n_cols - 1)) * pw
+            h_amp = max(1.5, min(1.0, amp * 1.45) * (ph * 0.44))
+            top_p.append(f"{xx:.1f},{mid - h_amp:.1f}")
+            bot_p.append(f"{xx:.1f},{mid + h_amp:.1f}")
+        poly = f'<polygon points="{" ".join(top_p + bot_p[::-1])}" fill="#f5f0e1"/>'
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<rect width="{width}" height="{height}" fill="#1a1816"/>'
+        f'<rect x="12" y="{pt - 20}" width="{width - 24}" height="{ph + 40}" rx="3" fill="#090807" stroke="#3a352f"/>'
+        f'<text x="{pl}" y="22" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#f5f0e1">{st}</text>'
+        f'<text x="{width - pl}" y="22" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#a8a29e">Movietone bilateral optical track · 35mm film</text>'
+        + sprockets
+        + f'<rect x="{pl}" y="{pt}" width="{pw}" height="{ph}" fill="#050505"/>'
+        + poly
+        + "</svg>"
+    )
+
+
+def radar_sonar_svg(
+    S_db: np.ndarray,
+    *,
+    size: int = 380,
+    title: str = "Submarine PPI Sonar Scope (1955)",
+) -> str:
+    """Plan Position Indicator (PPI) circular sonar display with range rings, sweep beam, and glowing spectral blips."""
+    mat = np.asarray(S_db, dtype=np.float64)
+    st = html.escape(title)
+    cx, cy, r_max = size * 0.5, size * 0.54, size * 0.37
+    rings = "".join(
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_max * f:.1f}" fill="none" stroke="#10b981" stroke-opacity="0.28" stroke-width="0.9"/>'
+        for f in (0.25, 0.5, 0.75, 1.0)
+    )
+    spokes = "".join(
+        f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{cx + r_max * np.cos(a):.1f}" y2="{cy + r_max * np.sin(a):.1f}" stroke="#10b981" stroke-opacity="0.18" stroke-width="0.8"/>'
+        for a in np.linspace(0.0, 2.0 * np.pi, 12, endpoint=False)
+    )
+    blips: list[str] = []
+    if mat.ndim == 2 and mat.size > 0:
+        sub = _resample_log_y(mat, 16000, 80.0, 4000.0, 18)
+        c_idx = np.linspace(0, sub.shape[1] - 1, min(36, sub.shape[1]), dtype=int)
+        g = sub[:, c_idx]
+        fin = g[np.isfinite(g)]
+        vmin = float(np.percentile(fin, 45)) if fin.size else -60.0
+        vmax = float(np.max(fin)) if fin.size else 0.0
+        nr, nc = g.shape
+        for r in range(nr):
+            rad = r_max * (0.14 + 0.84 * (r / max(1, nr - 1)))
+            for c in range(nc):
+                val = g[r, c]
+                if np.isfinite(val) and val > vmin:
+                    inten = min(1.0, (val - vmin) / max(1e-6, vmax - vmin))
+                    ang = (2.0 * np.pi * c / nc) - np.pi * 0.5
+                    bx, by = cx + rad * np.cos(ang), cy + rad * np.sin(ang)
+                    blips.append(
+                        f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="{1.2 + 2.6 * inten:.1f}" fill="#34d399" fill-opacity="{0.25 + 0.72 * inten:.2f}"/>'
+                    )
+    # Sweep beam at 35 degrees
+    sa = -np.pi * 0.3
+    sweep = f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{cx + r_max * np.cos(sa):.1f}" y2="{cy + r_max * np.sin(sa):.1f}" stroke="#a7f3d0" stroke-width="2" stroke-opacity="0.85"/>'
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}">'
+        f'<rect width="{size}" height="{size}" fill="#030d09"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_max + 4:.1f}" fill="#041911" stroke="#10b981" stroke-width="1.4"/>'
+        f'<text x="{cx:.1f}" y="24" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="13.5" font-weight="700" fill="#d1fae5">{st}</text>'
+        f'<text x="{cx:.1f}" y="38" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#34d399">bearing = time · range = log-frequency</text>'
+        + rings + spokes + "".join(blips) + sweep
+        + f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="3" fill="#a7f3d0"/>'
+        "</svg>"
+    )
+
+
+def punch_card_ibm_svg(
+    S_db: np.ndarray,
+    *,
+    sr: int = 16000,
+    width: int = 860,
+    height: int = 230,
+    title: str = "IBM 029 80-Column Acoustic Punch Card (1964)",
+) -> str:
+    """Iconic 1964 manila mainframe punch card with top-left chamfered corner and 12×80 rectangular punch grid."""
+    mat = np.asarray(S_db, dtype=np.float64)
+    st = html.escape(title)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+    sub = _resample_log_y(mat, sr, 100.0, 3500.0, 12)
+    c_idx = np.linspace(0, sub.shape[1] - 1, min(80, sub.shape[1]), dtype=int)
+    grid = sub[:, c_idx]
+    fin = grid[np.isfinite(grid)]
+    thresh = float(np.percentile(fin, 68)) if fin.size else -30.0
+    pl, pt, pw, ph = 38.0, 56.0, float(width - 76), float(height - 84)
+    nr, nc = grid.shape
+    dx, dy = pw / nc, ph / nr
+
+    # Chamfered top-left card outline
+    card_poly = f"36,14 {width - 14},14 {width - 14},{height - 14} 14,{height - 14} 14,36"
+    punches: list[str] = []
+    for r in range(nr):
+        yy = pt + ph - (r + 1) * dy + 2.0
+        for c in range(nc):
+            if np.isfinite(grid[r, c]) and grid[r, c] >= thresh:
+                xx = pl + c * dx + 1.2
+                punches.append(f'<rect x="{xx:.1f}" y="{yy:.1f}" width="{max(2.5, dx - 2.6):.1f}" height="{max(5.0, dy - 4.0):.1f}" fill="#1f1b16"/>')
+    # Faint printed row numbers along left margin
+    row_lbls = "".join(
+        f'<text x="26" y="{pt + (i + 0.7) * dy:.1f}" font-family="ui-monospace,Consolas,monospace" font-size="8" fill="#8c7a5b">{i % 10}</text>'
+        for i in range(nr)
+    )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<rect width="{width}" height="{height}" fill="#2b2620"/>'
+        f'<polygon points="{card_poly}" fill="#f4e8c1" stroke="#b8a374" stroke-width="1.2"/>'
+        f'<text x="48" y="36" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700" fill="#2c241b">{st}</text>'
+        f'<text x="{width - 30}" y="36" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#7c6a4a">FORM FRUGAL-DSP 80×12</text>'
+        f'<line x1="24" y1="45" x2="{width - 24}" y2="45" stroke="#c9b486" stroke-width="0.8"/>'
+        + row_lbls
+        + "".join(punches)
+        + "</svg>"
+    )
+
+
+def stained_glass_voronoi_svg(
+    S_db: np.ndarray,
+    *,
+    sr: int = 16000,
+    cols: int = 24,
+    rows: int = 8,
+    width: int = 860,
+    height: int = 230,
+    title: str = "Art Deco Stained-Glass Acoustic Mosaic",
+) -> str:
+    """Leaded stained-glass mosaic: jewel-tone acoustic panes framed in bold cathedral lead lines."""
+    mat = np.asarray(S_db, dtype=np.float64)
+    st = html.escape(title)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+    sub = _resample_log_y(mat, sr, 80.0, 4000.0, rows)
+    c_idx = np.linspace(0, sub.shape[1] - 1, min(cols, sub.shape[1]), dtype=int)
+    grid = sub[:, c_idx]
+    fin = grid[np.isfinite(grid)]
+    vmin = float(np.percentile(fin, 10)) if fin.size else -75.0
+    vmax = float(np.max(fin)) if fin.size else 0.0
+    jewels = ["#1e1b4b", "#1e3a8a", "#0f766e", "#15803d", "#b45309", "#be123c", "#f59e0b"]
+    pl, pt, pw, ph = 24.0, 42.0, float(width - 48), float(height - 58)
+    nr, nc = grid.shape
+    dx, dy = pw / nc, ph / nr
+    panes: list[str] = []
+    for r in range(nr):
+        yy = pt + ph - (r + 1) * dy
+        for c in range(nc):
+            v = grid[r, c]
+            t = 0.0 if not np.isfinite(v) else np.clip((v - vmin) / max(1e-6, vmax - vmin), 0.0, 0.999)
+            col = jewels[int(t * len(jewels))]
+            # Slight Art Deco diagonal facet split on high-energy panes
+            xx = pl + c * dx
+            panes.append(f'<rect x="{xx:.1f}" y="{yy:.1f}" width="{dx:.1f}" height="{dy:.1f}" fill="{col}" stroke="#121110" stroke-width="2.4"/>')
+            if t > 0.65:
+                panes.append(f'<line x1="{xx:.1f}" y1="{yy:.1f}" x2="{xx + dx:.1f}" y2="{yy + dy:.1f}" stroke="#121110" stroke-width="1.6"/>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<rect width="{width}" height="{height}" fill="#121110"/>'
+        f'<text x="{pl}" y="25" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#fef3c7">{st}</text>'
+        f'<text x="{width - pl}" y="25" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#d6d3d1">cathedral lead lines · jewel-tone spectral energy</text>'
+        + "".join(panes)
+        + "</svg>"
+    )

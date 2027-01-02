@@ -80,3 +80,7 @@ def test_seven_specialized_analytical_viz_helpers() -> None:
     _assert_valid_svg(viz.seismograph_drum_svg(sig))
     _assert_valid_svg(viz.halftone_woodcut_svg(S_h, sr=sr))
     _assert_valid_svg(viz.cymatics_mandala_svg(np.ones(240)))
+    _assert_valid_svg(viz.optical_soundtrack_svg(sig))
+    _assert_valid_svg(viz.radar_sonar_svg(S_h))
+    _assert_valid_svg(viz.punch_card_ibm_svg(S_h, sr=sr))
+    _assert_valid_svg(viz.stained_glass_voronoi_svg(S_h, sr=sr))
