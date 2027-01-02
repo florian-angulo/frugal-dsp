@@ -2,16 +2,17 @@
 //! Bindings PyO3 pour le micro-noyau Rust `frugal_dsp`.
 #![allow(clippy::too_many_arguments, clippy::needless_range_loop, clippy::manual_range_contains)]
 
-mod advanced;
+pub mod advanced;
 mod audio;
 mod cqt;
 mod descriptors;
-mod dsp;
+pub mod dsp;
 mod effects;
 mod extras;
-mod mel;
+pub mod mel;
 mod phase_vocoder;
 mod rhythm;
+mod simd;
 
 use audio::AudioError;
 use dsp::CircularPeak;

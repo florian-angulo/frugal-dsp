@@ -532,30 +532,18 @@ pub fn hpss_harmonic_mask_core(
     }
 
     // Passe 2 : filtre médian le long de l'axe fréquence + fusion en place du masque de Wiener
+    let mut p_row = vec![0.0_f64; n_bins];
     for t in 0..n_frames {
         let row = &mag[t * n_bins..(t + 1) * n_bins];
         let mask_row = &mut mask[t * n_bins..(t + 1) * n_bins];
-        for (b, h_slot) in mask_row.iter_mut().enumerate() {
+        for (b, p_slot) in p_row.iter_mut().enumerate() {
             let lo = b.saturating_sub(hf);
             let hi = b.saturating_add(hf).saturating_add(1).min(n_bins);
             buf.clear();
             buf.extend_from_slice(&row[lo..hi]);
-            let p_val = median_in_place(&mut buf);
-            let h_val = *h_slot;
-            let m_scale = h_val.max(p_val);
-            *h_slot = if m_scale > 0.0 {
-                let hp = (h_val / m_scale).powf(power);
-                let pp = (p_val / m_scale).powf(power);
-                let denom = hp + pp;
-                if denom > 0.0 && denom.is_finite() {
-                    hp / denom
-                } else {
-                    0.5
-                }
-            } else {
-                0.5
-            };
+            *p_slot = median_in_place(&mut buf);
         }
+        crate::simd::wiener_mask_row_f64(mask_row, &p_row, power);
     }
 
     Ok(mask)

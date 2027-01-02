@@ -23,6 +23,7 @@ extension-module = ["pyo3/extension-module"]
 pyo3 = { version = "0.23", features = ["abi3-py311"] }
 numpy = "0.23"
 rustfft = "6.2"
+wide = "0.7"
 symphonia = { version = "0.5", default-features = false, features = ["ogg", "vorbis", "flac", "wav", "mp3", "pcm"] }
 
 [profile.release]
