@@ -382,7 +382,7 @@ def waveshow_svg(
         )
     safe_title = html.escape(title)
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{safe_title}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{safe_title}"><title>{safe_title}</title>'
         f'<rect width="{width}" height="{height}" fill="{_BG}"/>'
         f'<rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" fill="{_SURFACE}"/>'
         f'<line x1="{pad_l}" y1="{mid_y:.1f}" x2="{pad_l + plot_w}" y2="{mid_y:.1f}" stroke="{_GRID}" stroke-width="1"/>'
@@ -416,7 +416,7 @@ def specshow_svg(
     mat = np.asarray(S_db, dtype=np.float64)
     safe_title = html.escape(title)
     if mat.ndim != 2 or mat.size == 0:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{safe_title}"></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{safe_title}"><title>{safe_title}</title></svg>'
 
     nyq = max(1.0, sr * 0.5)
     f_hi = min(nyq, fmax) if fmax is not None else nyq
@@ -475,7 +475,7 @@ def specshow_svg(
 
     cbar = _colorbar_svg(pad_l + plot_w + 10, pad_t, 12, plot_h, vmin, vmax, _LUT_INFERNO, " dB")
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{safe_title}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{safe_title}"><title>{safe_title}</title>'
         f'<rect width="{width}" height="{height}" fill="{_BG}"/>'
         f'<text x="{pad_l}" y="23" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="{_INK}">{safe_title}</text>'
         f'<image x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" preserveAspectRatio="none" href="data:image/png;base64,{b64}"/>'
@@ -526,7 +526,7 @@ def hpcp_polar_svg(
 
     safe_title = html.escape(title)
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{safe_title}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{safe_title}"><title>{safe_title}</title>'
         f'<rect width="{size}" height="{size}" fill="{_BG}"/>'
         f'<text x="{cx:.1f}" y="22" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="13.5" font-weight="700" fill="{_INK}">{safe_title}</text>'
         f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_max:.1f}" fill="{_SURFACE}" stroke="{_SPINE}" stroke-width="1"/>'
@@ -587,7 +587,7 @@ def curve_svg(
     safe_title = html.escape(title)
     safe_unit = html.escape(unit)
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{safe_title}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{safe_title}"><title>{safe_title}</title>'
         f'<rect width="{width}" height="{height}" fill="{_BG}"/>'
         f'<rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" fill="{_SURFACE}"/>'
         f'<line x1="{pad_l}" y1="{pad_t + plot_h * 0.5:.1f}" x2="{pad_l + plot_w}" y2="{pad_t + plot_h * 0.5:.1f}" stroke="{_GRID}" stroke-dasharray="2 3"/>'
@@ -686,7 +686,7 @@ def hpss_split_svg(
     in_h = h_svg[h_svg.find(">") + 1 : -6]
     in_p = p_svg[p_svg.find(">") + 1 : -6]
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {total_h}" width="{width}" height="{total_h}" role="img" aria-label="HPSS Harmonic vs Percussive">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {total_h}" width="{width}" height="{total_h}" role="img" aria-label="HPSS Harmonic vs Percussive"><title>HPSS Harmonic vs Percussive</title>'
         f"<g>{in_h}</g>"
         f'<g transform="translate(0,{panel_height + gap})">{in_p}</g>'
         "</svg>"
@@ -709,7 +709,7 @@ def mel_filterbank_svg(
     plot_h = max(10, height - pad_t - pad_b)
     safe_title = html.escape(title)
     if mat.ndim != 2 or mat.size == 0:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{safe_title}"></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{safe_title}"><title>{safe_title}</title></svg>'
 
     n_mels, n_bins = mat.shape
     finite = mat[np.isfinite(mat)]
@@ -736,7 +736,7 @@ def mel_filterbank_svg(
             paths.append(f'<polyline fill="none" stroke="{col}" stroke-width="1.35" stroke-opacity="0.85" points="{" ".join(pts)}"/>')
 
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{safe_title}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{safe_title}"><title>{safe_title}</title>'
         f'<rect width="{width}" height="{height}" fill="{_BG}"/>'
         f'<rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" fill="{_SURFACE}"/>'
         f'<text x="{pad_l}" y="23" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="{_INK}">{safe_title} ({n_mels} bands)</text>'
@@ -765,7 +765,7 @@ def mfcc_delta_svg(
         plot_h = max(10, height - pad_t - pad_b)
         st = html.escape(panel_title)
         if mat.ndim != 2 or mat.size == 0:
-            return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+            return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
         finite = mat[np.isfinite(mat)]
         amax = float(np.max(np.abs(finite))) if finite.size else 1.0
         if amax <= 1e-18:
@@ -775,7 +775,7 @@ def mfcc_delta_svg(
         b64 = _encode_png_b64(rgb)
         cbar = _colorbar_svg(pad_l + plot_w + 10, pad_t, 12, plot_h, -amax, amax, _LUT_DIVERGING, "")
         return (
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
             f'<rect width="{width}" height="{height}" fill="{_BG}"/>'
             f'<text x="{pad_l}" y="22" font-family="Georgia,Palatino,serif" font-size="13.5" font-weight="700" fill="{_INK}">{st}</text>'
             f'<image x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{plot_h}" preserveAspectRatio="none" href="data:image/png;base64,{b64}"/>'
@@ -793,7 +793,7 @@ def mfcc_delta_svg(
     in_t = top[top.find(">") + 1 : -6]
     in_b = bot[bot.find(">") + 1 : -6]
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {total_h}" width="{width}" height="{total_h}" role="img" aria-label="{html.escape(title)}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {total_h}" width="{width}" height="{total_h}" role="img" aria-label="{html.escape(title)}"><title>{html.escape(title)}</title>'
         f"<g>{in_t}</g>"
         f'<g transform="translate(0,{height + gap})">{in_b}</g>'
         "</svg>"
@@ -894,7 +894,7 @@ def spectral_descriptors_panel_svg(
         inner = sub[sub.find(">") + 1 : -6]
         groups.append(f'<g transform="translate(0,{idx * (panel_height + gap)})">{inner}</g>')
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {total_h}" width="{width}" height="{total_h}" role="img" aria-label="Spectral Descriptors Panel">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {total_h}" width="{width}" height="{total_h}" role="img" aria-label="Spectral Descriptors Panel"><title>Spectral Descriptors Panel</title>'
         + "".join(groups)
         + "</svg>"
     )
@@ -1093,7 +1093,7 @@ def frugal_signature_svg(
     st = html.escape(title)
     ss = html.escape(subtitle)
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{width}" height="{height}" fill="{paper}"/>'
         f'<rect x="0" y="0" width="{width}" height="3" fill="{teal}"/>'
         f'<text x="{pad_l}" y="29" font-family="Georgia,Palatino,serif" font-size="16" font-weight="700" fill="{ink}">{st}</text>'
@@ -1135,7 +1135,7 @@ def ridgeline_svg(
     mat = np.asarray(S_db, dtype=np.float64)
     st = html.escape(title)
     if mat.ndim != 2 or mat.size == 0:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
     img_r = _resample_log_y(mat, sr, fmin, fmax, max(4, n_ridges))
     fin = img_r[np.isfinite(img_r)]
     vmin = float(np.percentile(fin, 5)) if fin.size else -75.0
@@ -1150,7 +1150,7 @@ def ridgeline_svg(
         poly = f"{pl:.1f},{base_y:.1f} " + " ".join(pts) + f" {pl + pw:.1f},{base_y:.1f}"
         ridges.append(f'<polygon points="{poly}" fill="#f5f2eb" stroke="#1c1917" stroke-width="1.1" stroke-linejoin="round"/>')
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{width}" height="{height}" fill="#f5f2eb"/>'
         f'<text x="{pl}" y="24" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#1c1917">{st}</text>'
         f'<text x="{pl}" y="38" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="#57534e">Log-frequency {fmin:.0f}–{fmax:.0f} Hz · {nr} pure-vector elevation bands</text>'
@@ -1175,7 +1175,7 @@ def hpss_risograph_svg(
     sp = np.asarray(S_perc_db, dtype=np.float64)
     st = html.escape(title)
     if sh.ndim != 2 or sp.ndim != 2 or sh.size == 0 or sp.size == 0:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
     hn = np.clip((_resample_log_y(sh, sr, fmin, fmax, 180) + 70.0) / 70.0, 0.0, 1.0)
     pn = np.clip((_resample_log_y(sp, sr, fmin, fmax, 180) + 70.0) / 70.0, 0.0, 1.0)
     r = np.clip(252.0 - hn * 215.0 - pn * 25.0, 18.0, 252.0)
@@ -1184,7 +1184,7 @@ def hpss_risograph_svg(
     b64 = _encode_png_b64(np.stack([r, g, b], axis=-1).astype(np.uint8)[::-1])
     pl, pt, pw, ph = 52, 46, width - 76, height - 74
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{width}" height="{height}" fill="#fcfaf2"/>'
         f'<text x="{pl}" y="23" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#141412">{st}</text>'
         f'<text x="{pl}" y="38" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="#57534e">Subtractive duotone overprint · {fmin:.0f}–{fmax:.0f} Hz log scale</text>'
@@ -1221,7 +1221,7 @@ def phase_portrait_svg(
         pts = [f"{cx + (xv / peak) * r:.1f},{cy - (yv / peak) * r:.1f}" for xv, yv in zip(x_v, y_v)]
     poly = f'<polyline fill="none" stroke="{accent}" stroke-opacity="0.72" stroke-width="1.0" points="{" ".join(pts)}"/>' if len(pts) >= 2 else ""
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{size}" height="{size}" fill="{paper}"/>'
         f'<rect x="{cx - r:.1f}" y="{cy - r:.1f}" width="{2 * r:.1f}" height="{2 * r:.1f}" fill="{surface}" stroke="{hair}"/>'
         f'<line x1="{cx - r:.1f}" y1="{cy:.1f}" x2="{cx + r:.1f}" y2="{cy:.1f}" stroke="{hair}" stroke-dasharray="2 3"/>'
@@ -1247,7 +1247,7 @@ def radial_spectrogram_svg(
     mat = np.asarray(S_db, dtype=np.float64)
     st = html.escape(title)
     if mat.ndim != 2 or mat.size == 0:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" role="img" aria-label="{st}"></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" role="img" aria-label="{st}"><title>{st}</title></svg>'
 
     res = 260
     yy, xx = np.mgrid[0:res, 0:res]
@@ -1274,7 +1274,7 @@ def radial_spectrogram_svg(
     b64 = _encode_png_b64(rgb)
     cx, cy, img_s = size * 0.5, size * 0.55, size * 0.78
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{size}" height="{size}" fill="{paper}"/>'
         f'<text x="{cx:.1f}" y="24" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="{ink}">{st}</text>'
         f'<text x="{cx:.1f}" y="39" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">time: 0°→360° clockwise · freq: inner→outer</text>'
@@ -1301,7 +1301,7 @@ def piano_roll_engraving_svg(
     mat = np.asarray(S_db, dtype=np.float64)
     st = html.escape(title)
     if mat.ndim != 2 or mat.size == 0:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
     roll = _resample_log_y(mat, sr, fmin, fmax, max(8, n_notes))
     nr, nf = roll.shape
     pl, pt, pw, ph = 36.0, 50.0, float(width - 72), float(height - 84)
@@ -1321,7 +1321,7 @@ def piano_roll_engraving_svg(
                 xx = pl + c * cw
                 slots.append(f'<rect x="{xx:.1f}" y="{yy:.1f}" width="{max(2.2, cw + 0.4):.1f}" height="{max(2.0, ch - 1.4):.1f}" rx="1.2" fill="#231c14"/>')
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{width}" height="{height}" fill="#efe6d2"/>'
         f'<rect x="{pl - 8}" y="{pt - 18}" width="{pw + 16}" height="{ph + 36}" fill="#f6efe0" stroke="#bba88a" stroke-width="1"/>'
         f'<text x="{pl}" y="22" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#231c14">{st}</text>'
@@ -1372,7 +1372,7 @@ def seismograph_drum_svg(
             if len(pts) >= 2:
                 traces += f'<polyline fill="none" stroke="#182030" stroke-width="0.95" points="{" ".join(pts)}"/>'
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{width}" height="{height}" fill="#f7f1e6"/>'
         f'<rect x="{pl}" y="{pt}" width="{pw}" height="{ph}" fill="#fbf7ef" stroke="#c99b91" stroke-width="1"/>'
         f'<text x="{pl}" y="25" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#182030">{st}</text>'
@@ -1399,7 +1399,7 @@ def halftone_woodcut_svg(
     mat = np.asarray(S_db, dtype=np.float64)
     st = html.escape(title)
     if mat.ndim != 2 or mat.size == 0:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
     sub_y = _resample_log_y(mat, sr, fmin, fmax, rows)
     c_idx = np.linspace(0, sub_y.shape[1] - 1, min(cols, sub_y.shape[1]), dtype=int)
     grid = sub_y[:, c_idx]
@@ -1420,7 +1420,7 @@ def halftone_woodcut_svg(
                 xx = pl + (c + 0.5) * dx
                 dots.append(f'<circle cx="{xx:.1f}" cy="{yy:.1f}" r="{rad:.2f}" fill="#1b1917"/>')
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{width}" height="{height}" fill="#f3ede0"/>'
         f'<rect x="{pl}" y="{pt}" width="{pw}" height="{ph}" fill="#f8f4ea" stroke="#1b1917" stroke-width="1"/>'
         f'<text x="{pl}" y="25" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#1b1917">{st}</text>'
@@ -1459,7 +1459,7 @@ def cymatics_mandala_svg(
         pts = " ".join(f"{cx + rr * np.cos(a):.1f},{cy + rr * np.sin(a):.1f}" for rr, a in zip(rad, theta))
         rings += f'<polygon points="{pts}" fill="none" stroke="#e8d5a3" stroke-opacity="{0.45 + 0.12 * k:.2f}" stroke-width="{1.6 - 0.2 * k:.2f}"/>'
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{size}" height="{size}" fill="#141210"/>'
         f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_max + 8:.1f}" fill="#1c1814" stroke="#b08d57" stroke-width="1.2"/>'
         f'<text x="{cx:.1f}" y="24" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="13.5" font-weight="700" fill="#f3e5c0">{st}</text>'
@@ -1505,7 +1505,7 @@ def optical_soundtrack_svg(
             bot_p.append(f"{xx:.1f},{mid + h_amp:.1f}")
         poly = f'<polygon points="{" ".join(top_p + bot_p[::-1])}" fill="#f5f0e1"/>'
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{width}" height="{height}" fill="#1a1816"/>'
         f'<rect x="12" y="{pt - 20}" width="{width - 24}" height="{ph + 40}" rx="3" fill="#090807" stroke="#3a352f"/>'
         f'<text x="{pl}" y="22" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#f5f0e1">{st}</text>'
@@ -1559,7 +1559,7 @@ def radar_sonar_svg(
     sa = -np.pi * 0.3
     sweep = f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{cx + r_max * np.cos(sa):.1f}" y2="{cy + r_max * np.sin(sa):.1f}" stroke="#a7f3d0" stroke-width="2" stroke-opacity="0.85"/>'
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{size}" height="{size}" fill="#030d09"/>'
         f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_max + 4:.1f}" fill="#041911" stroke="#10b981" stroke-width="1.4"/>'
         f'<text x="{cx:.1f}" y="24" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="13.5" font-weight="700" fill="#d1fae5">{st}</text>'
@@ -1582,7 +1582,7 @@ def punch_card_ibm_svg(
     mat = np.asarray(S_db, dtype=np.float64)
     st = html.escape(title)
     if mat.ndim != 2 or mat.size == 0:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
     sub = _resample_log_y(mat, sr, 100.0, 3500.0, 12)
     c_idx = np.linspace(0, sub.shape[1] - 1, min(80, sub.shape[1]), dtype=int)
     grid = sub[:, c_idx]
@@ -1607,7 +1607,7 @@ def punch_card_ibm_svg(
         for i in range(nr)
     )
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{width}" height="{height}" fill="#2b2620"/>'
         f'<polygon points="{card_poly}" fill="#f4e8c1" stroke="#b8a374" stroke-width="1.2"/>'
         f'<text x="48" y="36" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700" fill="#2c241b">{st}</text>'
@@ -1633,7 +1633,7 @@ def stained_glass_voronoi_svg(
     mat = np.asarray(S_db, dtype=np.float64)
     st = html.escape(title)
     if mat.ndim != 2 or mat.size == 0:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
     sub = _resample_log_y(mat, sr, 80.0, 4000.0, rows)
     c_idx = np.linspace(0, sub.shape[1] - 1, min(cols, sub.shape[1]), dtype=int)
     grid = sub[:, c_idx]
@@ -1657,7 +1657,7 @@ def stained_glass_voronoi_svg(
             if t > 0.65:
                 panes.append(f'<line x1="{xx:.1f}" y1="{yy:.1f}" x2="{xx + dx:.1f}" y2="{yy + dy:.1f}" stroke="#121110" stroke-width="1.6"/>')
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
         f'<rect width="{width}" height="{height}" fill="#121110"/>'
         f'<text x="{pl}" y="25" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#fef3c7">{st}</text>'
         f'<text x="{width - pl}" y="25" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#d6d3d1">cathedral lead lines · jewel-tone spectral energy</text>'
