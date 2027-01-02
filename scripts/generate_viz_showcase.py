@@ -93,6 +93,22 @@ def main() -> None:
         "</section>"
     )
 
+    # Extra tab: Experimental & Surreal (35mm Cinema 1927, PPI Sonar 1955, IBM Punch Card 1964, Art Deco Stained Glass)
+    buttons.append('<button type="button" class="tab" data-tab="surreal" aria-pressed="false">experimental &amp; surreal</button>')
+    film = viz.optical_soundtrack_svg(sig)
+    sonar = viz.radar_sonar_svg(S_db)
+    punch = viz.punch_card_ibm_svg(S_db, sr=sr)
+    glass = viz.stained_glass_voronoi_svg(S_db, sr=sr)
+    panels.append(
+        '<section class="panel" id="panel-surreal" hidden>'
+        '<div class="meta-bar"><strong>Experimental &amp; Surreal Acoustic Artifacts</strong> · 1927 35mm Optical Film · 1955 Submarine PPI Sonar · 1964 IBM 029 Punch Card · Art Deco Stained Glass</div>'
+        f'<div class="hero-svg">{film}</div>'
+        f'<div class="hero-svg" style="margin-top:14px">{punch}</div>'
+        f'<div class="hero-svg" style="margin-top:14px">{glass}</div>'
+        f'<div class="pair"><div class="box">{sonar}</div></div>'
+        "</section>"
+    )
+
     page = f"""<!doctype html>
 <html lang="en">
 <head>
