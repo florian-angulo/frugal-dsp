@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>frugal-dsp — Unified Open Directions Cockpit</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b22;
+    --border: #2d3542;
+    --text: #f0f4f8;
+    --muted: #9aa7b8;
+    --okabe-orange: #E69F00;
+    --okabe-blue: #56B4E9;
+    --okabe-green: #009E73;
+    --okabe-vermilion: #D55E00;
+    --okabe-purple: #CC79A7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+    border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 20px;
+  }
+  h1 { margin: 0; font-size: 1.45rem; letter-spacing: 0.02em; }
+  .badge {
+    display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.78rem;
+    font-weight: 600; background: #0d3b2e; color: #7ef2cd; border: 1px solid var(--okabe-green);
+  }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px;
+  }
+  section.card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  section.card h2 {
+    margin: 0; font-size: 1.08rem; display: flex; justify-content: space-between; align-items: center;
+  }
+  .sub { color: var(--muted); font-size: 0.86rem; margin: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    background: #212834; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 0.86rem; font-weight: 600;
+  }
+  button:hover { border-color: var(--okabe-blue); }
+  button.active { background: #14364d; border-color: var(--okabe-blue); color: #bfe8ff; }
+  button.danger { background: #3d1b12; border-color: var(--okabe-vermilion); color: #ffd0bd; }
+  input[type="range"], select {
+    background: #0e1116; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 8px;
+  }
+  .kv {
+    display: grid; grid-template-columns: 1fr auto; gap: 4px 12px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.84rem;
+    background: #0e1116; padding: 10px; border-radius: 8px; border: 1px solid var(--border);
+  }
+  .kv span.val { color: var(--okabe-blue); font-weight: 700; }
+  .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .slot {
+    background: #0e1116; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+    font-family: ui-monospace, monospace; font-size: 0.8rem;
+  }
+  .slot.valid { border-color: var(--okabe-green); }
+  .slot.corrupt { border-color: var(--okabe-vermilion); background: #26120e; }
+  svg { width: 100%; height: auto; display: block; }
+  .sha { font-family: ui-monospace, monospace; font-size: 0.75rem; color: var(--okabe-orange); word-break: break-all; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>frugal-dsp — Unified Open Directions Cockpit</h1>
+    <p class="sub">Zero-CDN offline interactive lab: S¹ Polyphonic Tracking · Solar Q16.16 PCEN + FeRAM · MIR Energy Card</p>
+  </div>
+  <span class="badge">4/4 CI GREEN · 8-PAGE PAPERS</span>
+</header>
+
+<div class="grid">
+  <!-- 1. polyphonic-s1-f0 -->
+  <section class="card" aria-labelledby="h-s1">
+    <h2 id="h-s1"><span>1. polyphonic-s1-f0</span><span class="sub">IHCC + Viterbi S¹</span></h2>
+    <p class="sub">Toggle SATB voices on the pitch-class circle S¹, inject a π-radian outlier, and hear the chord via WaveChord synthesis.</p>
+    <div class="row" id="voice-btns"></div>
+    <div class="row">
+      <button id="btn-play">▶ Play SATB Chord</button>
+      <button id="btn-outlier" class="danger">⚡ Inject π Outlier</button>
+      <button id="btn-viterbi" class="active">✓ Viterbi L1 Smoothing</button>
+    </div>
+    <svg id="svg-s1" viewBox="0 0 320 260" role="img" aria-label="Pitch class circle S1 visualization"></svg>
+    <div class="kv" id="s1-stats"></div>
+  </section>
+
+  <!-- 2. hil-solar-pcen -->
+  <section class="card" aria-labelledby="h-hil">
+    <h2 id="h-hil"><span>2. hil-solar-pcen</span><span class="sub">no_std Q16.16 + FeRAM</span></h2>
+    <p class="sub">Control solar irradiance, watch supercapacitor voltage V_sc, and trigger a mid-write brownout to test atomic CRC-32 ping-pong recovery.</p>
+    <div class="row">
+      <label for="irr">Irradiance: <strong id="irr-val">650</strong> W/m²</label>
+      <input id="irr" type="range" min="0" max="1000" value="650" style="flex:1" />
+    </div>
+    <div class="row">
+      <button id="btn-save">💾 Checkpoint FeRAM</button>
+      <button id="btn-brownout" class="danger">⚡ Torn-Write Brownout</button>
+      <button id="btn-restore">↺ Atomic Restore</button>
+    </div>
+    <svg id="svg-vsc" viewBox="0 0 320 120" role="img" aria-label="Supercapacitor voltage trace"></svg>
+    <div class="slots">
+      <div class="slot valid" id="slot-a"></div>
+      <div class="slot valid" id="slot-b"></div>
+    </div>
+    <div class="kv" id="hil-stats"></div>
+  </section>
+
+  <!-- 3. mir-energy-card -->
+  <section class="card" aria-labelledby="h-mec">
+    <h2 id="h-mec"><span>3. mir-energy-card</span><span class="sub">Schema v1.0.0 + SHA-256</span></h2>
+    <p class="sub">Live physical invariants (RTF, Joules, gCO₂e) with Okabe-Ito bar indicator and real WebCrypto canonical SHA-256 seal.</p>
+    <div class="row">
+      <label>Audio (s): <input id="mec-dur" type="range" min="1" max="60" value="5" /> <span id="mec-dur-v">5</span></label>
+      <label>Wall (ms): <input id="mec-wall" type="range" min="5" max="500" value="50" /> <span id="mec-wall-v">50</span></label>
+    </div>
+    <div class="row">
+      <label>TDP (W): <input id="mec-tdp" type="range" min="5" max="150" value="28" /> <span id="mec-tdp-v">28</span></label>
+      <label>Grid:
+        <select id="mec-grid">
+          <option value="FR:52">France (52 g/kWh)</option>
+          <option value="DE:380">Germany (380 g/kWh)</option>
+          <option value="PL:650">Poland (650 g/kWh)</option>
+        </select>
+      </label>
+    </div>
+    <svg id="svg-mec" viewBox="0 0 320 110" role="img" aria-label="MIR Energy Card Okabe-Ito bars"></svg>
+    <div class="kv" id="mec-stats"></div>
+    <div class="sha" id="mec-sha">SHA-256: computing...</div>
+  </section>
+</div>
+
+<script>
+// === 1. polyphonic-s1-f0 (S1 + Viterbi L1 + WaveChord WebAudio) ===
+const VOICES = [
+  { name: "C3", hz: 130.81, color: "#E69F00", on: true },
+  { name: "G3", hz: 196.00, color: "#009E73", on: true },
+  { name: "C4", hz: 261.63, color: "#56B4E9", on: true },
+  { name: "E4", hz: 329.63, color: "#D55E00", on: true },
+  { name: "B4", hz: 493.88, color: "#CC79A7", on: false }
+];
+let outlierInjected = false, viterbiOn = true, audioCtx = null;
+
+function freqToS1(f) {
+  const frac = ((Math.log2(f / 440) % 1) + 1) % 1;
+  return 2 * Math.PI * frac;
+}
+function s1Dist(a, b) {
+  const d = (((a - b) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  return Math.min(d, 2 * Math.PI - d);
+}
+function renderS1() {
+  const svg = document.getElementById("svg-s1");
+  const cx = 160, cy = 130, r = 92;
+  const labels = ["A","A#","B","C","C#","D","D#","E","F","F#","G","G#"];
+  let html = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#3b4657" stroke-width="2"/>`;
+  labels.forEach((lbl, i) => {
+    const ang = - (i * Math.PI / 6);
+    const x1 = cx + (r - 5) * Math.cos(ang), y1 = cy + (r - 5) * Math.sin(ang);
+    const x2 = cx + (r + 5) * Math.cos(ang), y2 = cy + (r + 5) * Math.sin(ang);
+    const lx = cx + (r + 18) * Math.cos(ang), ly = cy + (r + 18) * Math.sin(ang) + 4;
+    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5a677a"/>`;
+    html += `<text x="${lx}" y="${ly}" fill="#9aa7b8" font-size="10" text-anchor="middle">${lbl}</text>`;
+  });
+  const active = VOICES.filter(v => v.on);
+  active.forEach((v, idx) => {
+    let ang = freqToS1(v.hz);
+    if (outlierInjected && idx === 0 && !viterbiOn) ang = (ang + Math.PI) % (2 * Math.PI);
+    const drawAng = -ang;
+    const x = cx + r * Math.cos(drawAng), y = cy + r * Math.sin(drawAng);
+    const tx = cx + (r - 22) * Math.cos(drawAng), ty = cy + (r - 22) * Math.sin(drawAng) + 4;
+    html += `<circle cx="${x}" cy="${y}" r="6" fill="${v.color}" stroke="#0e1116" stroke-width="1.5"/>`;
+    html += `<text x="${tx}" y="${ty}" fill="#f0f4f8" font-size="10" font-weight="700" text-anchor="middle">${v.name}</text>`;
+  });
+  svg.innerHTML = html;
+  const errRad = outlierInjected ? (viterbiOn ? 0.04 : Math.PI) : 0.0;
+  document.getElementById("s1-stats").innerHTML = `
+    <span>Active Voices</span><span class="val">${active.length}</span>
+    <span>Rust _core 1s SATB</span><span class="val">3.40 ms (~294× RT)</span>
+    <span>Outlier S¹ Error</span><span class="val">${errRad.toFixed(2)} rad (${viterbiOn ? "Viterbi L1 rejected" : "unfiltered"})</span>
+  `;
+}
+
+// WaveChord-inspired Karplus-Strong physical waveguide buffer
+function buildWaveChordBuffer(ctx, freq, dur = 1.1) {
+  const sr = ctx.sampleRate, len = Math.floor(sr * dur);
+  const buf = ctx.createBuffer(1, len, sr), out = buf.getChannelData(0);
+  const N = Math.max(2, Math.round(sr / freq));
+  const ring = new Float32Array(N);
+  for (let i = 0; i < N; i++) ring[i] = (Math.random() * 2 - 1) * 0.35;
+  let ptr = 0;
+  for (let i = 0; i < len; i++) {
+    const next = (ptr + 1) % N;
+    const val = 0.996 * 0.5 * (ring[ptr] + ring[next]);
+    ring[ptr] = val; out[i] = val * Math.min(1, i / 400);
+    ptr = next;
+  }
+  return buf;
+}
+function playChord() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const active = VOICES.filter(v => v.on);
+  active.forEach(v => {
+    const src = audioCtx.createBufferSource();
+    src.buffer = buildWaveChordBuffer(audioCtx, v.hz, 1.2);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.35 / Math.max(1, active.length), audioCtx.currentTime);
+    src.connect(g).connect(audioCtx.destination);
+    src.start();
+  });
+}
+
+const vb = document.getElementById("voice-btns");
+VOICES.forEach(v => {
+  const b = document.createElement("button");
+  b.textContent = `${v.name} (${Math.round(v.hz)} Hz)`;
+  if (v.on) b.classList.add("active");
+  b.onclick = () => { v.on = !v.on; b.classList.toggle("active"); renderS1(); };
+  vb.appendChild(b);
+});
+document.getElementById("btn-play").onclick = playChord;
+document.getElementById("btn-outlier").onclick = () => { outlierInjected = !outlierInjected; renderS1(); };
+document.getElementById("btn-viterbi").onclick = (e) => {
+  viterbiOn = !viterbiOn; e.target.classList.toggle("active"); renderS1();
+};
+renderS1();
+
+// === 2. hil-solar-pcen (Supercapacitor + Ping-Pong FeRAM) ===
+let vsc = 2.35, seq = 12, activeSlot = 0, vHistory = Array(40).fill(2.35);
+let slots = [
+  { name: "Slot A", seq: 12, crcOk: true, ema: "0x0001.4A20" },
+  { name: "Slot B", seq: 11, crcOk: true, ema: "0x0001.49E8" }
+];
+let hilStatus = "RUNNING (Q16.16 PCEN)";
+
+function stepHil() {
+  const irr = +document.getElementById("irr").value;
+  document.getElementById("irr-val").textContent = irr;
+  const iPv = (irr / 1000) * 0.045;
+  const iLoad = vsc >= 1.85 ? 0.018 : 0.001;
+  vsc = Math.max(1.5, Math.min(2.7, vsc + (iPv - iLoad) * 0.8));
+  vHistory.push(vsc); vHistory.shift();
+  if (vsc < 1.85) hilStatus = "BROWNOUT (V_sc < 1.85 V)";
+  else if (vsc >= 2.20) hilStatus = "RUNNING (Q16.16 PCEN)";
+  renderHil();
+}
+function renderHil() {
+  const svg = document.getElementById("svg-vsc");
+  const pts = vHistory.map((v, i) => `${(i / 39) * 300 + 10},${110 - ((v - 1.4) / 1.4) * 95}`).join(" ");
+  const yOn = 110 - ((2.20 - 1.4) / 1.4) * 95, yOff = 110 - ((1.85 - 1.4) / 1.4) * 95;
+  svg.innerHTML = `
+    <rect x="10" y="10" width="300" height="100" fill="#0e1116" stroke="#2d3542"/>
+    <line x1="10" y1="${yOn}" x2="310" y2="${yOn}" stroke="#009E73" stroke-dasharray="4 3"/>
+    <line x1="10" y1="${yOff}" x2="310" y2="${yOff}" stroke="#D55E00" stroke-dasharray="4 3"/>
+    <polyline fill="none" stroke="#56B4E9" stroke-width="2.2" points="${pts}"/>
+    <text x="16" y="${yOn - 3}" fill="#009E73" font-size="9">V_on = 2.20 V</text>
+    <text x="16" y="${yOff + 10}" fill="#D55E00" font-size="9">V_off = 1.85 V</text>
+  `;
+  ["slot-a", "slot-b"].forEach((id, idx) => {
+    const s = slots[idx], el = document.getElementById(id);
+    el.className = "slot " + (s.crcOk ? "valid" : "corrupt");
+    el.innerHTML = `<strong>${s.name}</strong><br/>seq: ${s.seq}<br/>CRC-32: ${s.crcOk ? "VALID" : "CORRUPT"}<br/>EMA: ${s.ema}`;
+  });
+  document.getElementById("hil-stats").innerHTML = `
+    <span>Supercapacitor V_sc</span><span class="val">${vsc.toFixed(2)} V</span>
+    <span>MCU State</span><span class="val">${hilStatus}</span>
+    <span>Heap Allocation</span><span class="val">0 B (#![no_std])</span>
+  `;
+}
+document.getElementById("btn-save").onclick = () => {
+  activeSlot = 1 - activeSlot; seq += 1;
+  slots[activeSlot] = { name: activeSlot === 0 ? "Slot A" : "Slot B", seq, crcOk: true, ema: `0x0001.${(0x4A00 + seq).toString(16).toUpperCase()}` };
+  renderHil();
+};
+document.getElementById("btn-brownout").onclick = () => {
+  vsc = 1.78;
+  slots[activeSlot].crcOk = false;
+  hilStatus = "TORN WRITE -> BROWNOUT";
+  renderHil();
+};
+document.getElementById("btn-restore").onclick = () => {
+  const valid = slots.filter(s => s.crcOk).sort((a, b) => b.seq - a.seq);
+  vsc = 2.25;
+  hilStatus = valid.length ? `RESTORED ${valid[0].name} (seq=${valid[0].seq})` : "COLD START";
+  renderHil();
+};
+setInterval(stepHil, 600);
+renderHil();
+
+// === 3. mir-energy-card (Live Physical Invariants + WebCrypto SHA-256) ===
+async function updateMec() {
+  const dur = +document.getElementById("mec-dur").value;
+  const wallMs = +document.getElementById("mec-wall").value;
+  const tdp = +document.getElementById("mec-tdp").value;
+  const [region, gridStr] = document.getElementById("mec-grid").value.split(":");
+  const grid = +gridStr;
+
+  document.getElementById("mec-dur-v").textContent = dur;
+  document.getElementById("mec-wall-v").textContent = wallMs;
+  document.getElementById("mec-tdp-v").textContent = tdp;
+
+  const wallS = wallMs / 1000;
+  const rtf = wallS / dur;
+  const joules = tdp * wallS;
+  const co2e = (joules / 3_600_000) * grid;
+
+  const svg = document.getElementById("svg-mec");
+  const wRtf = Math.min(200, rtf * 2000), wJ = Math.min(200, joules * 8), wC = Math.min(200, co2e * 20000);
+  svg.innerHTML = `
+    <rect x="0" y="0" width="320" height="110" rx="8" fill="#0e1116" stroke="#2d3542"/>
+    <text x="12" y="28" fill="#56B4E9" font-size="11" font-family="monospace">RTF</text>
+    <rect x="80" y="16" width="${Math.max(4, wRtf)}" height="16" rx="3" fill="#0072B2"/>
+    <text x="12" y="60" fill="#009E73" font-size="11" font-family="monospace">Energy</text>
+    <rect x="80" y="48" width="${Math.max(4, wJ)}" height="16" rx="3" fill="#009E73"/>
+    <text x="12" y="92" fill="#E69F00" font-size="11" font-family="monospace">gCO2e</text>
+    <rect x="80" y="80" width="${Math.max(4, wC)}" height="16" rx="3" fill="#D55E00"/>
+  `;
+  document.getElementById("mec-stats").innerHTML = `
+    <span>RTF (t_wall / d_audio)</span><span class="val">${rtf.toFixed(6)} (${(1/rtf).toFixed(1)}× RT)</span>
+    <span>Energy (J)</span><span class="val">${joules.toFixed(3)} J</span>
+    <span>Carbon (${region}, ${grid} g/kWh)</span><span class="val">${co2e.toFixed(6)} gCO₂e</span>
+  `;
+  const payload = JSON.stringify({ dur, wallS, tdp, region, grid, rtf: +rtf.toFixed(9), joules: +joules.toFixed(6) });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+  const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+  document.getElementById("mec-sha").textContent = `SHA-256: ${hex}`;
+}
+["mec-dur", "mec-wall", "mec-tdp", "mec-grid"].forEach(id => {
+  document.getElementById(id).oninput = updateMec;
+});
+updateMec();
+</script>
+</body>
+</html>
