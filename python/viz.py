@@ -79,6 +79,72 @@ _MINERAL_STOPS = np.array(
 )
 _LUT_MINERAL = _build_lut(_MINERAL_STOPS)
 
+# Theme 4 (DEFAULT): Phosphor Studio Analyzer (matte obsidian -> mint phosphor -> coral f0)
+_PHOSPHOR_STOPS = np.array(
+    [
+        [0.00, 11, 14, 17],
+        [0.25, 8, 42, 36],
+        [0.52, 16, 130, 98],
+        [0.78, 52, 211, 153],
+        [0.93, 167, 243, 208],
+        [1.00, 236, 253, 245],
+    ],
+    dtype=np.float64,
+)
+_LUT_PHOSPHOR = _build_lut(_PHOSPHOR_STOPS)
+
+# Theme 2: Cyanotype Blueprint (Prussian blue -> ice cyan -> white, amber f0)
+_CYANOTYPE_STOPS = np.array(
+    [
+        [0.00, 11, 37, 69],
+        [0.35, 20, 66, 114],
+        [0.68, 56, 152, 216],
+        [0.90, 186, 230, 253],
+        [1.00, 255, 255, 255],
+    ],
+    dtype=np.float64,
+)
+_LUT_CYANOTYPE = _build_lut(_CYANOTYPE_STOPS)
+
+THEMES: dict[str, dict[str, object]] = {
+    "phosphor": {
+        "lut": _LUT_PHOSPHOR,
+        "paper": "#0b0e11",
+        "surface": "#11161b",
+        "ink": "#ecfdf5",
+        "muted": "#6ee7b7",
+        "accent": "#34d399",
+        "f0": "#fb7185",
+        "halo": "#0b0e11",
+        "hair": "#1f2933",
+        "label": "phosphor studio analyzer · mint spectrum · coral f0",
+    },
+    "mineral": {
+        "lut": _LUT_MINERAL,
+        "paper": "#f8f6f1",
+        "surface": "#ffffff",
+        "ink": "#14191f",
+        "muted": "#57534e",
+        "accent": "#0f766e",
+        "f0": "#ea580c",
+        "halo": "#f8f6f1",
+        "hair": "#d6d3cb",
+        "label": "mineral-ink on archival paper · teal spectrum · copper f0",
+    },
+    "cyanotype": {
+        "lut": _LUT_CYANOTYPE,
+        "paper": "#0b2545",
+        "surface": "#10315a",
+        "ink": "#f0f9ff",
+        "muted": "#93c5fd",
+        "accent": "#38bdf8",
+        "f0": "#fbbf24",
+        "halo": "#0b2545",
+        "hair": "#1e3a5f",
+        "label": "cyanotype blueprint · prussian blue · amber f0",
+    },
+}
+
 
 def _encode_png_b64(rgb: np.ndarray) -> str:
     """Encode an `(H, W, 3)` uint8 RGB array as a base64 PNG using only stdlib `zlib`."""
@@ -731,19 +797,25 @@ def frugal_signature_svg(
     beats: list[int] | np.ndarray | None = None,
     fmin: float = 80.0,
     fmax: float = 4000.0,
-    title: str = "frugal-dsp — Mineral-Ink Acoustic Portrait",
+    theme: str = "phosphor",
+    title: str = "frugal-dsp — Acoustic Portrait",
     subtitle: str = "Log-frequency STFT · Segmented pYIN-Lite f0 · Continuous S¹ Pitch Compass",
 ) -> str:
-    """Signature `frugal-dsp` brand visual: silence melts into warm archival paper (#f8f6f1)
-    while harmonic energy is rendered in mineral teal/midnight/copper ink, paired with a
-    synchronized waveform ribbon and right-hand continuous S¹ polar pitch compass."""
+    """Signature `frugal-dsp` brand visual supporting orthogonal themes:
+    `"phosphor"` (default matte obsidian studio scope), `"mineral"` (ink on archival paper),
+    and `"cyanotype"` (Prussian blue architectural print)."""
+    th = THEMES.get(theme, THEMES["phosphor"])
+    lut: np.ndarray = th["lut"]  # type: ignore[assignment]
     width, height = 980, 390
-    paper = "#f8f6f1"
-    ink = "#14191f"
-    muted = "#57534e"
-    teal = "#0f766e"
-    copper = "#ea580c"
-    hair = "#d6d3cb"
+    paper = str(th["paper"])
+    surface = str(th["surface"])
+    ink = str(th["ink"])
+    muted = str(th["muted"])
+    teal = str(th["accent"])
+    copper = str(th["f0"])
+    halo = str(th["halo"])
+    hair = str(th["hair"])
+    theme_label = str(th["label"])
 
     mat = np.asarray(S_db, dtype=np.float64)
     sig = np.asarray(y, dtype=np.float64).ravel()
@@ -790,7 +862,7 @@ def frugal_signature_svg(
     if vmax - vmin < 1e-6:
         vmax = vmin + 1.0
     norm = np.clip((np.nan_to_num(img_mat, nan=vmin) - vmin) / (vmax - vmin), 0.0, 1.0)
-    rgb = _LUT_MINERAL[(norm * 255.0).astype(np.uint8)[::-1]]
+    rgb = lut[(norm * 255.0).astype(np.uint8)[::-1]]
     spec_b64 = _encode_png_b64(rgb)
 
     # Log-frequency ticks & ultra-subtle hairlines
@@ -852,7 +924,7 @@ def frugal_signature_svg(
             for seg in segs:
                 if len(seg) >= 2:
                     pstr = " ".join(seg)
-                    f0_svg += f'<polyline fill="none" stroke="{paper}" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" points="{pstr}"/>'
+                    f0_svg += f'<polyline fill="none" stroke="{halo}" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" points="{pstr}"/>'
                     f0_svg += f'<polyline fill="none" stroke="{copper}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="{pstr}"/>'
 
     # 3. Right-hand Continuous S1 Polar Pitch Compass
@@ -873,7 +945,7 @@ def frugal_signature_svg(
             f'<text x="{polar_cx + (polar_r + 14) * np.cos(ang):.1f}" y="{polar_cy + (polar_r + 14) * np.sin(ang) + 3.2:.1f}" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">{lbl}</text>'
         )
 
-    cbar = _colorbar_svg(cbar_x, spec_y, cbar_w, spec_h, vmin, vmax, _LUT_MINERAL, " dB")
+    cbar = _colorbar_svg(cbar_x, spec_y, cbar_w, spec_h, vmin, vmax, lut, " dB")
     st = html.escape(title)
     ss = html.escape(subtitle)
     return (
@@ -892,13 +964,87 @@ def frugal_signature_svg(
         + f'<line x1="{pad_l}" y1="{spec_y}" x2="{pad_l}" y2="{spec_y + spec_h}" stroke="{ink}" stroke-width="1"/>'
         + f'<line x1="{pad_l}" y1="{spec_y + spec_h}" x2="{pad_l + spec_w}" y2="{spec_y + spec_h}" stroke="{ink}" stroke-width="1"/>'
         + cbar
-        + f'<circle cx="{polar_cx:.1f}" cy="{polar_cy:.1f}" r="{polar_r:.1f}" fill="#ffffff" stroke="{ink}" stroke-width="1"/>'
+        + f'<circle cx="{polar_cx:.1f}" cy="{polar_cy:.1f}" r="{polar_r:.1f}" fill="{surface}" stroke="{ink}" stroke-width="1"/>'
         + f'<circle cx="{polar_cx:.1f}" cy="{polar_cy:.1f}" r="{polar_r * 0.66:.1f}" fill="none" stroke="{hair}" stroke-dasharray="2 3"/>'
         + f'<circle cx="{polar_cx:.1f}" cy="{polar_cy:.1f}" r="{polar_r * 0.33:.1f}" fill="none" stroke="{hair}" stroke-dasharray="2 3"/>'
         + spokes
-        + f'<polygon points="{" ".join(p_pts)}" fill="{teal}" fill-opacity="0.26" stroke="{teal}" stroke-width="2" stroke-linejoin="round"/>'
+        + f'<polygon points="{" ".join(p_pts)}" fill="{teal}" fill-opacity="0.28" stroke="{teal}" stroke-width="2" stroke-linejoin="round"/>'
         + f'<line x1="{pad_l}" y1="{height - 26}" x2="{width - 24}" y2="{height - 26}" stroke="{hair}" stroke-width="0.8"/>'
-        + f'<text x="{pad_l}" y="{height - 10}" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">frugal-dsp · 0 unsafe Rust · zero matplotlib · mineral-ink on archival paper</text>'
-        + f'<text x="{width - 24}" y="{height - 10}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{teal}">f0 contour (copper) · harmonic density (mineral teal/midnight)</text>'
+        + f'<text x="{pad_l}" y="{height - 10}" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">frugal-dsp · 0 unsafe Rust · zero matplotlib</text>'
+        + f'<text x="{width - 24}" y="{height - 10}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{teal}">{html.escape(theme_label)}</text>'
+        "</svg>"
+    )
+
+
+def ridgeline_svg(
+    S_db: np.ndarray,
+    *,
+    sr: int = 16000,
+    fmin: float = 80.0,
+    fmax: float = 3200.0,
+    n_ridges: int = 26,
+    width: int = 860,
+    height: int = 260,
+    title: str = "Topographic Spectral Ridgeline (100% Vector)",
+) -> str:
+    """Direction 3: Pure-vector stacked elevation contours (zero raster heatmap)."""
+    mat = np.asarray(S_db, dtype=np.float64)
+    st = html.escape(title)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+    img_r = _resample_log_y(mat, sr, fmin, fmax, max(4, n_ridges))
+    fin = img_r[np.isfinite(img_r)]
+    vmin = float(np.percentile(fin, 5)) if fin.size else -75.0
+    vmax = float(np.max(fin)) if fin.size else 0.0
+    norm = np.clip((np.nan_to_num(img_r, nan=vmin) - vmin) / max(1e-6, vmax - vmin), 0.0, 1.0)
+    nr, nf = norm.shape
+    pl, pt, pw, ph = 46.0, 48.0, float(width - 70), float(height - 72)
+    ridges = []
+    for row in range(nr - 1, -1, -1):
+        base_y = pt + (nr - 1 - row) * (ph / nr) + 12.0
+        pts = [f"{pl + (c / max(1, nf - 1)) * pw:.1f},{base_y - norm[row, c] * 22.0:.1f}" for c in range(nf)]
+        poly = f"{pl:.1f},{base_y:.1f} " + " ".join(pts) + f" {pl + pw:.1f},{base_y:.1f}"
+        ridges.append(f'<polygon points="{poly}" fill="#f5f2eb" stroke="#1c1917" stroke-width="1.1" stroke-linejoin="round"/>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<rect width="{width}" height="{height}" fill="#f5f2eb"/>'
+        f'<text x="{pl}" y="24" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#1c1917">{st}</text>'
+        f'<text x="{pl}" y="38" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="#57534e">Log-frequency {fmin:.0f}–{fmax:.0f} Hz · {nr} pure-vector elevation bands</text>'
+        + "".join(ridges)
+        + "</svg>"
+    )
+
+
+def hpss_risograph_svg(
+    S_harm_db: np.ndarray,
+    S_perc_db: np.ndarray,
+    *,
+    sr: int = 16000,
+    fmin: float = 80.0,
+    fmax: float = 4000.0,
+    width: int = 860,
+    height: int = 240,
+    title: str = "Swiss Risograph HPSS (Harmonic Klein Blue × Percussive Vermilion)",
+) -> str:
+    """Direction 5: Single-image subtractive risograph overprint separating Harmonic (blue) vs Percussive (vermilion)."""
+    sh = np.asarray(S_harm_db, dtype=np.float64)
+    sp = np.asarray(S_perc_db, dtype=np.float64)
+    st = html.escape(title)
+    if sh.ndim != 2 or sp.ndim != 2 or sh.size == 0 or sp.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+    hn = np.clip((_resample_log_y(sh, sr, fmin, fmax, 180) + 70.0) / 70.0, 0.0, 1.0)
+    pn = np.clip((_resample_log_y(sp, sr, fmin, fmax, 180) + 70.0) / 70.0, 0.0, 1.0)
+    r = np.clip(252.0 - hn * 215.0 - pn * 25.0, 18.0, 252.0)
+    g = np.clip(250.0 - hn * 175.0 - pn * 205.0, 18.0, 250.0)
+    b = np.clip(242.0 - hn * 22.0 - pn * 195.0, 18.0, 242.0)
+    b64 = _encode_png_b64(np.stack([r, g, b], axis=-1).astype(np.uint8)[::-1])
+    pl, pt, pw, ph = 52, 46, width - 76, height - 74
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<rect width="{width}" height="{height}" fill="#fcfaf2"/>'
+        f'<text x="{pl}" y="23" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#141412">{st}</text>'
+        f'<text x="{pl}" y="38" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="#57534e">Subtractive duotone overprint · {fmin:.0f}–{fmax:.0f} Hz log scale</text>'
+        f'<image x="{pl}" y="{pt}" width="{pw}" height="{ph}" preserveAspectRatio="none" href="data:image/png;base64,{b64}"/>'
+        f'<rect x="{pl}" y="{pt}" width="{pw}" height="{ph}" fill="none" stroke="#141412" stroke-width="1"/>'
         "</svg>"
     )
