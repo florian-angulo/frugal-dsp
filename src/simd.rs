@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Primitives SIMD portables 100 % safe (`0 unsafe`) basées sur `wide::f64x4`.
 
-#![allow(clippy::chunks_exact_to_as_chunks, clippy::eq_op)]
+#![allow(unknown_lints, clippy::chunks_exact_to_as_chunks, clippy::eq_op)]
 use wide::{CmpEq, CmpGt, f64x4};
 
 /// Vérifie la finitude de tous les éléments et retourne `(all_finite, max_abs)`.
