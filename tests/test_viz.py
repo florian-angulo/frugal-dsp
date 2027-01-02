@@ -70,8 +70,9 @@ def test_seven_specialized_analytical_viz_helpers() -> None:
         )
     )
     _assert_valid_svg(viz.trim_bounds_svg(sig, sr, 400, 1200))
-    _assert_valid_svg(viz.frugal_signature_svg(sig, S_h, np.ones(240), sr=sr, hop_length=256, f0_hz=np.full(24, 440.0), theme="phosphor"))
-    _assert_valid_svg(viz.frugal_signature_svg(sig, S_h, np.ones(240), sr=sr, hop_length=256, theme="mineral"))
-    _assert_valid_svg(viz.frugal_signature_svg(sig, S_h, np.ones(240), sr=sr, hop_length=256, theme="cyanotype"))
+    for th in viz.THEMES:
+        _assert_valid_svg(viz.frugal_signature_svg(sig, S_h, np.ones(240), sr=sr, hop_length=256, f0_hz=np.full(24, 440.0), theme=th))
     _assert_valid_svg(viz.ridgeline_svg(S_h, sr=sr))
     _assert_valid_svg(viz.hpss_risograph_svg(S_h, S_p, sr=sr))
+    _assert_valid_svg(viz.phase_portrait_svg(sig, delay=8, theme="phosphor"))
+    _assert_valid_svg(viz.radial_spectrogram_svg(S_h, theme="phosphor"))
