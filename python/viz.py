@@ -64,6 +64,21 @@ def _build_lut(stops: np.ndarray) -> np.ndarray:
 _LUT_INFERNO = _build_lut(_INFERNO_STOPS)
 _LUT_DIVERGING = _build_lut(_DIVERGING_STOPS)
 
+# Signature frugal-dsp "Mineral Ink on Warm Paper" LUT (silence = paper #f8f6f1, peaks = deep teal -> midnight -> copper)
+_MINERAL_STOPS = np.array(
+    [
+        [0.00, 248, 246, 241],  # archival warm paper (silence disappears!)
+        [0.18, 228, 236, 233],  # soft mineral mist
+        [0.36, 153, 209, 201],  # seafoam sage
+        [0.54, 45, 148, 138],   # deep frugal teal
+        [0.72, 17, 78, 99],     # abyssal cyan-slate
+        [0.88, 15, 29, 54],     # midnight ink
+        [1.00, 194, 65, 12],    # burnished copper crest
+    ],
+    dtype=np.float64,
+)
+_LUT_MINERAL = _build_lut(_MINERAL_STOPS)
+
 
 def _encode_png_b64(rgb: np.ndarray) -> str:
     """Encode an `(H, W, 3)` uint8 RGB array as a base64 PNG using only stdlib `zlib`."""
@@ -702,3 +717,188 @@ def trim_bounds_svg(
         f'<line x1="{x_e:.1f}" y1="{pad_t}" x2="{x_e:.1f}" y2="{pad_t + plot_h}" stroke="{_RUST}" stroke-width="1.8"/>'
     )
     return base[:-6] + shades + "</svg>"
+
+
+def frugal_signature_svg(
+    y: np.ndarray,
+    S_db: np.ndarray,
+    hpcp: np.ndarray,
+    *,
+    sr: int = 16000,
+    hop_length: int = 256,
+    f0_hz: np.ndarray | None = None,
+    voiced: np.ndarray | None = None,
+    beats: list[int] | np.ndarray | None = None,
+    fmin: float = 80.0,
+    fmax: float = 4000.0,
+    title: str = "frugal-dsp — Mineral-Ink Acoustic Portrait",
+    subtitle: str = "Log-frequency STFT · Segmented pYIN-Lite f0 · Continuous S¹ Pitch Compass",
+) -> str:
+    """Signature `frugal-dsp` brand visual: silence melts into warm archival paper (#f8f6f1)
+    while harmonic energy is rendered in mineral teal/midnight/copper ink, paired with a
+    synchronized waveform ribbon and right-hand continuous S¹ polar pitch compass."""
+    width, height = 980, 390
+    paper = "#f8f6f1"
+    ink = "#14191f"
+    muted = "#57534e"
+    teal = "#0f766e"
+    copper = "#ea580c"
+    hair = "#d6d3cb"
+
+    mat = np.asarray(S_db, dtype=np.float64)
+    sig = np.asarray(y, dtype=np.float64).ravel()
+    hp = np.asarray(hpcp, dtype=np.float64).ravel()
+
+    # Layout geometry
+    pad_l = 56.0
+    spec_w = 605.0
+    wave_y, wave_h = 62.0, 44.0
+    spec_y, spec_h = 116.0, 214.0
+    cbar_x, cbar_w = pad_l + spec_w + 10.0, 9.0
+    polar_cx, polar_cy, polar_r = 860.0, 218.0, 88.0
+
+    # 1. Top waveform ribbon (filled mineral teal)
+    wave_svg = ""
+    if sig.size > 1:
+        f_sig = sig[np.isfinite(sig)]
+        peak = float(np.max(np.abs(f_sig))) if f_sig.size else 1.0
+        peak = peak if peak > 1e-18 else 1.0
+        n_cols = min(int(spec_w), sig.size)
+        edges = np.linspace(0, sig.size, n_cols + 1, dtype=int)
+        mid = wave_y + wave_h * 0.5
+        top_p, bot_p = [], []
+        for i in range(n_cols):
+            seg = sig[edges[i] : max(edges[i] + 1, edges[i + 1])]
+            lo = float(np.min(seg)) / peak
+            hi = float(np.max(seg)) / peak
+            xx = pad_l + (i / max(1, n_cols - 1)) * spec_w
+            top_p.append(f"{xx:.1f},{mid - hi * wave_h * 0.44:.1f}")
+            bot_p.append(f"{xx:.1f},{mid - lo * wave_h * 0.44:.1f}")
+        wave_svg = (
+            f'<line x1="{pad_l}" y1="{mid:.1f}" x2="{pad_l + spec_w}" y2="{mid:.1f}" stroke="{hair}" stroke-width="0.7"/>'
+            f'<polygon points="{" ".join(top_p + bot_p[::-1])}" fill="{teal}" fill-opacity="0.28" stroke="{teal}" stroke-width="1.0"/>'
+        )
+
+    # 2. Center Mineral-Ink log-frequency spectrogram (silence melts into paper!)
+    nyq = max(1.0, sr * 0.5)
+    f_hi = min(nyq, fmax)
+    f_lo = max(20.0, min(fmin, f_hi * 0.5))
+    img_mat = _resample_log_y(mat, sr, f_lo, f_hi, out_h=220) if mat.ndim == 2 and mat.size else np.zeros((32, 32))
+    finite = img_mat[np.isfinite(img_mat)]
+    vmin = float(np.percentile(finite, 12)) if finite.size else -72.0
+    vmax = float(np.max(finite)) if finite.size else 0.0
+    if vmax - vmin < 1e-6:
+        vmax = vmin + 1.0
+    norm = np.clip((np.nan_to_num(img_mat, nan=vmin) - vmin) / (vmax - vmin), 0.0, 1.0)
+    rgb = _LUT_MINERAL[(norm * 255.0).astype(np.uint8)[::-1]]
+    spec_b64 = _encode_png_b64(rgb)
+
+    # Log-frequency ticks & ultra-subtle hairlines
+    log_lo, log_hi = np.log2(f_lo), np.log2(f_hi)
+    y_ticks = ""
+    for fq in (125, 250, 500, 1000, 2000, 4000):
+        if f_lo <= fq <= f_hi:
+            frac = (np.log2(fq) - log_lo) / max(1e-9, log_hi - log_lo)
+            yy = spec_y + spec_h * (1.0 - frac)
+            lbl = f"{fq // 1000}k" if fq >= 1000 else f"{fq}"
+            y_ticks += (
+                f'<line x1="{pad_l - 4}" y1="{yy:.1f}" x2="{pad_l}" y2="{yy:.1f}" stroke="{ink}" stroke-width="0.8"/>'
+                f'<line x1="{pad_l}" y1="{yy:.1f}" x2="{pad_l + spec_w}" y2="{yy:.1f}" stroke="{ink}" stroke-opacity="0.08" stroke-width="0.7" stroke-dasharray="2 4"/>'
+                f'<text x="{pad_l - 7}" y="{yy + 3:.1f}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">{lbl} Hz</text>'
+            )
+
+    # Time ticks
+    n_frames = mat.shape[1] if mat.ndim == 2 else 1
+    dur = (n_frames * hop_length / float(sr)) if sr > 0 else float(n_frames)
+    x_ticks = ""
+    for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+        xx = pad_l + frac * spec_w
+        x_ticks += (
+            f'<line x1="{xx:.1f}" y1="{spec_y + spec_h}" x2="{xx:.1f}" y2="{spec_y + spec_h + 4}" stroke="{ink}" stroke-width="0.8"/>'
+            f'<text x="{xx:.1f}" y="{spec_y + spec_h + 16}" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">{dur * frac:.2f}s</text>'
+        )
+
+    # Beat markers (subtle vertical ink hairlines across BOTH waveform & spectrogram)
+    beat_svg = ""
+    if beats is not None and n_frames > 1:
+        for idx in beats:
+            if 0 <= int(idx) < n_frames:
+                mx = pad_l + (int(idx) / (n_frames - 1)) * spec_w
+                beat_svg += (
+                    f'<line x1="{mx:.1f}" y1="{wave_y}" x2="{mx:.1f}" y2="{spec_y + spec_h}" '
+                    f'stroke="{copper}" stroke-opacity="0.32" stroke-width="1.0" stroke-dasharray="3 3"/>'
+                )
+
+    # Segmented vermilion-copper f0 contour with ivory halo
+    f0_svg = ""
+    if f0_hz is not None:
+        f0 = np.asarray(f0_hz, dtype=np.float64).ravel()
+        vm = np.asarray(voiced, dtype=bool).ravel() if voiced is not None else (np.isfinite(f0) & (f0 > 0.0))
+        n = min(f0.size, vm.size)
+        if n > 1:
+            segs: list[list[str]] = []
+            cur: list[str] = []
+            for i in range(n):
+                if vm[i] and np.isfinite(f0[i]) and f_lo <= f0[i] <= f_hi:
+                    xx = pad_l + (i / (n - 1)) * spec_w
+                    frac = (np.log2(f0[i]) - log_lo) / max(1e-9, log_hi - log_lo)
+                    yy = spec_y + spec_h * (1.0 - frac)
+                    cur.append(f"{xx:.1f},{yy:.1f}")
+                elif cur:
+                    segs.append(cur)
+                    cur = []
+            if cur:
+                segs.append(cur)
+            for seg in segs:
+                if len(seg) >= 2:
+                    pstr = " ".join(seg)
+                    f0_svg += f'<polyline fill="none" stroke="{paper}" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" points="{pstr}"/>'
+                    f0_svg += f'<polyline fill="none" stroke="{copper}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="{pstr}"/>'
+
+    # 3. Right-hand Continuous S1 Polar Pitch Compass
+    hp_fin = hp[np.isfinite(hp)]
+    hp_peak = float(np.max(hp_fin)) if hp_fin.size else 1.0
+    hp_peak = hp_peak if hp_peak > 1e-18 else 1.0
+    p_pts = []
+    for i in range(hp.size):
+        ang = (2.0 * np.pi * i / hp.size) - np.pi * 0.5
+        rad = (max(0.0, float(hp[i])) / hp_peak) * polar_r
+        p_pts.append(f"{polar_cx + rad * np.cos(ang):.1f},{polar_cy + rad * np.sin(ang):.1f}")
+    notes = ["A", "A♯", "B", "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯"]
+    spokes = ""
+    for k, lbl in enumerate(notes):
+        ang = (2.0 * np.pi * k / 12.0) - np.pi * 0.5
+        spokes += (
+            f'<line x1="{polar_cx:.1f}" y1="{polar_cy:.1f}" x2="{polar_cx + polar_r * np.cos(ang):.1f}" y2="{polar_cy + polar_r * np.sin(ang):.1f}" stroke="{hair}" stroke-width="0.7"/>'
+            f'<text x="{polar_cx + (polar_r + 14) * np.cos(ang):.1f}" y="{polar_cy + (polar_r + 14) * np.sin(ang) + 3.2:.1f}" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">{lbl}</text>'
+        )
+
+    cbar = _colorbar_svg(cbar_x, spec_y, cbar_w, spec_h, vmin, vmax, _LUT_MINERAL, " dB")
+    st = html.escape(title)
+    ss = html.escape(subtitle)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<rect width="{width}" height="{height}" fill="{paper}"/>'
+        f'<rect x="0" y="0" width="{width}" height="3" fill="{teal}"/>'
+        f'<text x="{pad_l}" y="29" font-family="Georgia,Palatino,serif" font-size="16" font-weight="700" fill="{ink}">{st}</text>'
+        f'<text x="{pad_l}" y="46" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="{muted}">{ss}</text>'
+        f'<text x="{polar_cx:.1f}" y="96" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="700" fill="{teal}">CONTINUOUS S¹ COMPASS</text>'
+        + wave_svg
+        + f'<image x="{pad_l}" y="{spec_y}" width="{spec_w}" height="{spec_h}" preserveAspectRatio="none" href="data:image/png;base64,{spec_b64}"/>'
+        + beat_svg
+        + y_ticks
+        + x_ticks
+        + f0_svg
+        + f'<line x1="{pad_l}" y1="{spec_y}" x2="{pad_l}" y2="{spec_y + spec_h}" stroke="{ink}" stroke-width="1"/>'
+        + f'<line x1="{pad_l}" y1="{spec_y + spec_h}" x2="{pad_l + spec_w}" y2="{spec_y + spec_h}" stroke="{ink}" stroke-width="1"/>'
+        + cbar
+        + f'<circle cx="{polar_cx:.1f}" cy="{polar_cy:.1f}" r="{polar_r:.1f}" fill="#ffffff" stroke="{ink}" stroke-width="1"/>'
+        + f'<circle cx="{polar_cx:.1f}" cy="{polar_cy:.1f}" r="{polar_r * 0.66:.1f}" fill="none" stroke="{hair}" stroke-dasharray="2 3"/>'
+        + f'<circle cx="{polar_cx:.1f}" cy="{polar_cy:.1f}" r="{polar_r * 0.33:.1f}" fill="none" stroke="{hair}" stroke-dasharray="2 3"/>'
+        + spokes
+        + f'<polygon points="{" ".join(p_pts)}" fill="{teal}" fill-opacity="0.26" stroke="{teal}" stroke-width="2" stroke-linejoin="round"/>'
+        + f'<line x1="{pad_l}" y1="{height - 26}" x2="{width - 24}" y2="{height - 26}" stroke="{hair}" stroke-width="0.8"/>'
+        + f'<text x="{pad_l}" y="{height - 10}" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">frugal-dsp · 0 unsafe Rust · zero matplotlib · mineral-ink on archival paper</text>'
+        + f'<text x="{width - 24}" y="{height - 10}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{teal}">f0 contour (copper) · harmonic density (mineral teal/midnight)</text>'
+        "</svg>"
+    )
