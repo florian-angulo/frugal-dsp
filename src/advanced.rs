@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Primitives DSP avancées (P1 à P3) pour frugal-dsp :
-//! - P1 : `track_f0_pyin_viterbi_core` — suivi F0 multi-candidats CMNDF + décodage Viterbi O(T*K^2)
-//!   en espace log2 pour éliminer les erreurs d'octave.
-//! - P2 : `hpss_harmonic_mask_core` — séparation Harmonique/Percussif par médian 1D séparable
-//!   (masque souple de Wiener).
-//! - P3 : `reassigned_stft_freqs_core` — spectrogramme réassigné (Auger & Flandrin 1995) via
-//!   fenêtre de Hann et sa dérivée analytique (précision fréquentielle sub-cent).
+//! Advanced DSP primitives (P1 to P4) for frugal-dsp:
+//! - P1: `track_f0_pyin_viterbi_core` -- multi-candidate CMNDF F0 tracking + O(T*K^2) Viterbi
+//!   decoding in log2 space to eliminate octave errors.
+//! - P2: `hpss_harmonic_mask_core` -- Harmonic/Percussive separation via separable 1D median
+//!   filtering (soft Wiener mask).
+//! - P3: `reassigned_stft_freqs_core` -- reassigned spectrogram (Auger & Flandrin 1995) using
+//!   a Hann window and its analytical derivative (sub-cent frequency precision).
 
 use std::f64::consts::PI;
 
@@ -14,9 +14,9 @@ use rustfft::{num_complex::Complex, FftPlanner};
 use crate::dsp::MAX_N_FFT;
 
 const K_CANDIDATES: usize = 3;
-const N_STATES: usize = K_CANDIDATES + 1; // 0..K-1 = candidats F0, K = état non-voisé
+const N_STATES: usize = K_CANDIDATES + 1; // 0..K-1 = F0 candidates, K = unvoiced state
 
-/// P1 : Suivi F0 probabiliste pYIN-Lite (K=3 candidats CMNDF + Viterbi en espace log2).
+/// P1: Probabilistic pYIN-Lite F0 tracking (K=3 CMNDF candidates + Viterbi in log2 space).
 #[allow(clippy::too_many_arguments)]
 pub fn track_f0_pyin_viterbi_core(
     signal: &[f64],
@@ -29,7 +29,7 @@ pub fn track_f0_pyin_viterbi_core(
 ) -> Result<(Vec<f64>, Vec<bool>), String> {
     if sr == 0 || !(64..=MAX_N_FFT).contains(&frame_length) || hop_length == 0 {
         return Err(
-            "Paramètres invalides (sr > 0, 64 <= frame_length <= 1048576, hop_length >= 1)."
+            "Invalid parameters (sr > 0, 64 <= frame_length <= 1048576, hop_length >= 1)."
                 .into(),
         );
     }
@@ -45,12 +45,12 @@ pub fn track_f0_pyin_viterbi_core(
         && yin_threshold > 0.0
         && yin_threshold < 1.0)
     {
-        return Err("Contraintes requises : 0 < fmin_hz < fmax_hz < sr/2 et yin_threshold dans (0, 1).".into());
+        return Err("Required constraints: 0 < fmin_hz < fmax_hz < sr/2 and yin_threshold in (0, 1).".into());
     }
     let w = frame_length / 2;
     let min_periods_ceil = (sr_f / fmin_hz).ceil();
     if !min_periods_ceil.is_finite() || (w as f64) <= min_periods_ceil + 2.0 {
-        return Err("frame_length trop court pour fmin_hz à ce sr.".into());
+        return Err("frame_length is too short for fmin_hz at this sr.".into());
     }
     if signal.len() < frame_length {
         return Ok((Vec::new(), Vec::new()));
@@ -64,7 +64,7 @@ pub fn track_f0_pyin_viterbi_core(
         return Ok((vec![0.0; n_frames], vec![false; n_frames]));
     }
 
-    // Passe 1 : pic global fini après retrait DC normalisé
+    // Pass 1: finite global peak after normalized DC removal
     let inv_n = 1.0 / (frame_length as f64);
     let mut global_peak = 0.0_f64;
     let mut frame_finite = vec![false; n_frames];
@@ -114,7 +114,7 @@ pub fn track_f0_pyin_viterbi_core(
     let tol_low = fmin_hz * 0.995;
     let tol_high = (fmax_hz * 1.005).min(nyq_upper);
 
-    // Extraction des K meilleurs candidats (f0_hz, cmndf_val) par trame
+    // Extract top-K candidates (f0_hz, cmndf_val) per frame
     let fft_len = frame_length.next_power_of_two();
     let inv_fft_len = 1.0 / (fft_len as f64);
     let mut planner = FftPlanner::<f64>::new();
@@ -131,13 +131,13 @@ pub fn track_f0_pyin_viterbi_core(
     ];
     let mut cmndf = vec![1.0_f64; tau_eval_max + 1];
 
-    // cand_f0[t][k] = 0.0 si absent ; cand_emit[t][k] = coût d'émission (f64::INFINITY si absent)
+    // cand_f0[t][k] = 0.0 if absent; cand_emit[t][k] = emission cost (f64::INFINITY if absent)
     let mut cand_f0 = vec![[0.0_f64; K_CANDIDATES]; n_frames];
     let mut cand_emit = vec![[f64::INFINITY; N_STATES]; n_frames];
     let mut local_mins: Vec<(f64, f64)> = Vec::with_capacity(16);
 
     for idx in 0..n_frames {
-        // Coût par défaut de l'état non-voisé
+        // Default cost of the unvoiced state
         cand_emit[idx][K_CANDIDATES] = yin_threshold * 1.15;
         if !frame_finite[idx] {
             cand_emit[idx][K_CANDIDATES] = 0.0;
@@ -224,7 +224,7 @@ pub fn track_f0_pyin_viterbi_core(
             };
         }
 
-        // Collecter tous les minima locaux CMNDF (avec gestion de plateaux) sous cand_thresh
+        // Collect all CMNDF local minima (with plateau handling) below cand_thresh
         let cand_thresh = (yin_threshold * 2.0).max(yin_threshold).min(0.95);
         let strong_sub_thresh = (0.5 * yin_threshold).max(1e-3);
         local_mins.clear();
@@ -254,7 +254,7 @@ pub fn track_f0_pyin_viterbi_core(
                         let raw_f0 = sr_f / refined_tau;
                         if raw_f0 >= tol_low && raw_f0 <= tol_high {
                             let f0_val = raw_f0.clamp(fmin_hz, clamp_hi);
-                            // Biais sous-harmonique calibré : pénalise 2*T0 / 3*T0 si la sous-période est déjà très périodique
+                            // Calibrated subharmonic bias: penalizes 2*T0 / 3*T0 if the sub-period is already strongly periodic
                             let mut subharm_pen =
                                 0.02 * yin_threshold * (refined_tau / (tau_max as f64));
                             for div in [2_usize, 3_usize] {
@@ -285,7 +285,7 @@ pub fn track_f0_pyin_viterbi_core(
         }
     }
 
-    // Décodage Viterbi O(T * N_STATES^2) en espace log2 (normalisé par trame anti-overflow)
+    // Viterbi decoding O(T * N_STATES^2) in log2 space (per-frame normalized against overflow)
     let mut dp = vec![[f64::INFINITY; N_STATES]; n_frames];
     let mut backptr = vec![[K_CANDIDATES; N_STATES]; n_frames];
     dp[0] = cand_emit[0];
@@ -303,7 +303,7 @@ pub fn track_f0_pyin_viterbi_core(
     }
 
     let switch_penalty = 0.08_f64;
-    let pitch_jump_weight = 0.35_f64; // coût par octave de saut entre trames adjacentes
+    let pitch_jump_weight = 0.35_f64; // cost per octave jump between adjacent frames
 
     for t in 1..n_frames {
         let mut row_min = f64::INFINITY;
@@ -324,7 +324,7 @@ pub fn track_f0_pyin_viterbi_core(
                         let f_prev = cand_f0[t - 1][prev];
                         let f_cur = cand_f0[t][cur];
                         let oct_diff = (f_cur.log2() - f_prev.log2()).abs();
-                        // Pénalité linéaire en log2-fréquence bornée à 2 octaves
+                        // Linear penalty in log2-frequency capped at 2 octaves
                         pitch_jump_weight * oct_diff.min(2.0)
                     }
                     (false, false) => 0.0,
@@ -375,7 +375,7 @@ pub fn track_f0_pyin_viterbi_core(
     Ok((f0s, voiced))
 }
 
-/// Médiane exacte en temps linéaire `O(m)` via `select_nth_unstable_by` (zéro allocation).
+/// Exact linear-time `O(m)` median via `select_nth_unstable_by` (zero allocation).
 #[inline]
 fn median_in_place(buf: &mut [f64]) -> f64 {
     let m = buf.len();
@@ -398,9 +398,9 @@ fn median_in_place(buf: &mut [f64]) -> f64 {
     }
 }
 
-/// P2 : Séparation Harmonique / Percussif (HPSS) par filtre médian 1D séparable.
-/// Tuilage L1d sur l'axe temps (`B_TILE = 32`, `T_TILE = 64`) et fusion en place du ratio de
-/// Wiener lors de la passe fréquence (1 seule matrice de sortie allouée au lieu de 3).
+/// P2: Harmonic/Percussive Source Separation (HPSS) via separable 1D median filtering.
+/// L1d tiling along the time axis (`B_TILE = 32`, `T_TILE = 64`) and in-place Wiener
+/// ratio fusion during the frequency pass (1 output matrix allocated instead of 3).
 pub fn hpss_harmonic_mask_core(
     mag: &[f64],
     n_frames: usize,
@@ -411,24 +411,24 @@ pub fn hpss_harmonic_mask_core(
 ) -> Result<Vec<f64>, String> {
     let total = n_frames
         .checked_mul(n_bins)
-        .ok_or_else(|| "Débordement taille HPSS.".to_string())?;
+        .ok_or_else(|| "HPSS size overflow.".to_string())?;
     if n_frames == 0 || n_bins == 0 || mag.len() != total {
-        return Err("Dimensions mag incohérentes pour HPSS.".into());
+        return Err("Inconsistent mag dimensions for HPSS.".into());
     }
     if kernel_time == 0 || kernel_freq == 0 || !power.is_finite() || power <= 0.0 || power > 100.0 {
-        return Err("kernel_time >= 1, kernel_freq >= 1 et power dans (0, 100] requis.".into());
+        return Err("kernel_time >= 1, kernel_freq >= 1, and power in (0, 100] required.".into());
     }
     if !mag.iter().all(|v| v.is_finite() && *v >= 0.0) {
-        return Err("mag doit contenir uniquement des réels finis >= 0.".into());
+        return Err("mag must contain only finite values >= 0.".into());
     }
 
     let ht = (kernel_time / 2).min(n_frames);
     let hf = (kernel_freq / 2).min(n_bins);
 
-    // Tampon unique : stocke H (passe 1), puis est converti en place en masque de Wiener (passe 2)
+    // Single buffer: stores H (pass 1), then converted in-place to the Wiener mask (pass 2)
     let mut mask = Vec::new();
     mask.try_reserve_exact(total)
-        .map_err(|_| "Allocation mémoire refusée pour HPSS (mask).".to_string())?;
+        .map_err(|_| "Memory allocation denied for HPSS (mask).".to_string())?;
     mask.resize(total, 0.0_f64);
 
     let mut buf = Vec::with_capacity(
@@ -436,11 +436,11 @@ pub fn hpss_harmonic_mask_core(
             .max(hf.saturating_mul(2).saturating_add(1).min(n_bins)),
     );
 
-    // Passe 1 : filtre médian le long de l'axe temps, tuilé pour tenir dans le cache L1d
+    // Pass 1: median filter along the time axis, tiled to fit in L1d cache
     const B_TILE: usize = 32;
     const T_TILE: usize = 64;
     if ht >= n_frames {
-        // Cas limite (ex. kernel_time >= 2 * n_frames) : fenêtre [0, n_frames) identique pour tout t
+        // Edge case (e.g. kernel_time >= 2 * n_frames): identical [0, n_frames) window for all t
         let mut tile_cols = vec![0.0_f64; B_TILE * n_frames];
         for b0 in (0..n_bins).step_by(B_TILE) {
             let bw = (n_bins - b0).min(B_TILE);
@@ -459,7 +459,7 @@ pub fn hpss_harmonic_mask_core(
             }
         }
     } else if ht <= 128 {
-        // Régime standard (kernel_time <= 257) : tuilage 2D (T_TILE x B_TILE) dans le cache L1d
+        // Standard regime (kernel_time <= 257): 2D tiling (T_TILE x B_TILE) in L1d cache
         let max_r_len = (T_TILE + 2 * ht).min(n_frames);
         let mut tile_in = vec![0.0_f64; B_TILE * max_r_len];
         let mut tile_out = vec![0.0_f64; T_TILE * B_TILE];
@@ -473,7 +473,7 @@ pub fn hpss_harmonic_mask_core(
                 let r_hi = t1.saturating_add(ht).min(n_frames);
                 let r_len = r_hi - r_lo;
 
-                // Lecture séquentielle par lignes (stride-1 sur bw bins) -> transposition en tuile L1d
+                // Sequential row read (stride-1 over bw bins) -> transpose into L1d tile
                 for tt in r_lo..r_hi {
                     let row = &mag[tt * n_bins + b0..tt * n_bins + b0 + bw];
                     let rel_t = tt - r_lo;
@@ -482,7 +482,7 @@ pub fn hpss_harmonic_mask_core(
                     }
                 }
 
-                // Médiane sur tranche 100 % contiguë en cache L1d
+                // Median over a 100% contiguous slice in L1d cache
                 for bi in 0..bw {
                     let col = &tile_in[bi * r_len..(bi + 1) * r_len];
                     for t in t0..t1 {
@@ -494,7 +494,7 @@ pub fn hpss_harmonic_mask_core(
                     }
                 }
 
-                // Écriture séquentielle par lignes dans mask
+                // Sequential row write back into mask
                 for dt in 0..tw {
                     let dst = &mut mask[(t0 + dt) * n_bins + b0..(t0 + dt) * n_bins + b0 + bw];
                     dst.copy_from_slice(&tile_out[dt * bw..(dt + 1) * bw]);
@@ -502,7 +502,7 @@ pub fn hpss_harmonic_mask_core(
             }
         }
     } else {
-        // Grand noyau (128 < ht < n_frames) : tuilage par bande étroite de 8 colonnes
+        // Large kernel (128 < ht < n_frames): narrow 8-column strip tiling
         const B_WIDE: usize = 8;
         let mut tile_cols = vec![0.0_f64; B_WIDE * n_frames];
         let mut tile_res = vec![0.0_f64; B_WIDE * n_frames];
@@ -531,7 +531,7 @@ pub fn hpss_harmonic_mask_core(
         }
     }
 
-    // Passe 2 : filtre médian le long de l'axe fréquence + fusion en place du masque de Wiener
+    // Pass 2: median filter along the frequency axis + in-place Wiener mask fusion
     let mut p_row = vec![0.0_f64; n_bins];
     for t in 0..n_frames {
         let row = &mag[t * n_bins..(t + 1) * n_bins];
@@ -549,8 +549,8 @@ pub fn hpss_harmonic_mask_core(
     Ok(mask)
 }
 
-/// P3 : Spectrogramme réassigné (Auger & Flandrin 1995) sur fenêtre de Hann.
-/// Retourne `(mag, inst_freq_hz, n_frames, n_bins)` à plat.
+/// P3: Reassigned spectrogram (Auger & Flandrin 1995) with a Hann window.
+/// Returns flattened `(mag, inst_freq_hz, n_frames, n_bins)`.
 pub fn reassigned_stft_freqs_core(
     signal: &[f64],
     sr: usize,
@@ -558,10 +558,10 @@ pub fn reassigned_stft_freqs_core(
     hop_length: usize,
 ) -> Result<(Vec<f64>, Vec<f64>, usize, usize), String> {
     if sr == 0 || !(64..=MAX_N_FFT).contains(&n_fft) || hop_length == 0 {
-        return Err("sr > 0, 64 <= n_fft <= 1048576 et hop_length >= 1 requis.".into());
+        return Err("sr > 0, 64 <= n_fft <= 1048576, and hop_length >= 1 required.".into());
     }
     if !signal.iter().all(|v| v.is_finite()) {
-        return Err("signal ne doit contenir que des valeurs finies.".into());
+        return Err("signal must contain only finite values.".into());
     }
     let n_bins = n_fft / 2 + 1;
     if signal.len() < n_fft {
@@ -571,7 +571,7 @@ pub fn reassigned_stft_freqs_core(
     let n_frames = 1 + (signal.len() - n_fft) / hop_length;
     let total = n_frames
         .checked_mul(n_bins)
-        .ok_or_else(|| "Débordement taille STFT réassignée.".to_string())?;
+        .ok_or_else(|| "Reassigned STFT size overflow.".to_string())?;
 
     let sr_f = sr as f64;
     let denom = (n_fft - 1) as f64;
@@ -579,7 +579,7 @@ pub fn reassigned_stft_freqs_core(
     let win_h: Vec<f64> = (0..n_fft)
         .map(|i| 0.5 - 0.5 * (two_pi * (i as f64) / denom).cos())
         .collect();
-    // Dérivée analytique de la fenêtre de Hann par rapport à l'indice échantillon
+    // Analytical derivative of the Hann window with respect to sample index
     let win_dh: Vec<f64> = (0..n_fft)
         .map(|i| 0.5 * (two_pi / denom) * (two_pi * (i as f64) / denom).sin())
         .collect();
@@ -593,11 +593,11 @@ pub fn reassigned_stft_freqs_core(
     let mut mag_out = Vec::new();
     mag_out
         .try_reserve_exact(total)
-        .map_err(|_| "Allocation mémoire refusée pour mag STFT réassignée.".to_string())?;
+        .map_err(|_| "Memory allocation denied for reassigned STFT mag.".to_string())?;
     let mut freq_out = Vec::new();
     freq_out
         .try_reserve_exact(total)
-        .map_err(|_| "Allocation mémoire refusée pour freq STFT réassignée.".to_string())?;
+        .map_err(|_| "Memory allocation denied for reassigned STFT freq.".to_string())?;
     let bin_hz = sr_f / (n_fft as f64);
 
     for f in 0..n_frames {
@@ -658,7 +658,7 @@ pub fn reassigned_stft_freqs_core(
     Ok((mag_out, freq_out, n_frames, n_bins))
 }
 
-/// Résultat de la réduction spectrale par trame en une passe (*Stream Fusion* L1d).
+/// Result of single-pass frame-wise spectral reduction (L1d Stream Fusion).
 #[derive(Debug)]
 pub struct StreamArtifactReduction {
     pub hf_env: Vec<f64>,
@@ -671,10 +671,10 @@ pub struct StreamArtifactReduction {
     pub active_frame_count: usize,
 }
 
-/// P4 : Réduction spectrale en une passe (*Stream Fusion* L1d) pour la Question 2 MIR.
-/// Calcule en un seul balayage FFT (zéro matrice STFT 2D matérialisée) les enveloppes
-/// d'énergie HF/BF par trame active, le spectre de puissance moyen `mean_power` et la
-/// cohérence de phase différentielle d'ordre 2 par tampon circulaire L1d de 3 trames.
+/// P4: Single-pass spectral reduction (L1d Stream Fusion) for MIR artifact analysis.
+/// Computes in a single FFT sweep (zero materialized 2D STFT matrix) the active-frame
+/// HF/LF energy envelopes, the mean power spectrum `mean_power`, and the second-order
+/// differential phase coherence via a 3-frame L1d circular buffer.
 #[allow(clippy::too_many_arguments)]
 pub fn stream_artifact_spectral_core(
     signal: &[f64],
@@ -698,7 +698,7 @@ pub fn stream_artifact_spectral_core(
         || frame_step == 0
     {
         return Err(
-            "Paramètres invalides (sr > 0, 2 <= n_fft <= 1048576, hop >= 1, 1 <= win_length <= n_fft, frame_step >= 1)."
+            "Invalid parameters (sr > 0, 2 <= n_fft <= 1048576, hop >= 1, 1 <= win_length <= n_fft, frame_step >= 1)."
                 .into(),
         );
     }
@@ -717,14 +717,14 @@ pub fn stream_artifact_spectral_core(
         && lf_high_hz <= nyq + 1e-9
         && (0.0..1.0).contains(&active_rms_ratio))
     {
-        return Err("Bornes fréquentielles ou active_rms_ratio invalides pour Stream Fusion.".into());
+        return Err("Invalid frequency bounds or active_rms_ratio for Stream Fusion.".into());
     }
 
     let n_bins = n_fft / 2 + 1;
     let mut global_max_abs = 0.0_f64;
     for &v in signal {
         if !v.is_finite() {
-            return Err("signal ne doit contenir que des valeurs finies.".into());
+            return Err("signal must contain only finite values.".into());
         }
         let av = v.abs();
         if av > global_max_abs {
@@ -757,7 +757,7 @@ pub fn stream_artifact_spectral_core(
             .collect()
     };
 
-    // Présélection des trames actives en domaine temporel (énergie fenêtrée Parseval, 0 FFT)
+    // Time-domain preselection of active frames (Parseval windowed energy, 0 FFT)
     let needs_prescale = global_max_abs > 1e100 || global_max_abs < 1e-100;
     let inv_scale = if needs_prescale {
         1.0 / global_max_abs
@@ -768,7 +768,7 @@ pub fn stream_artifact_spectral_core(
     let mut frame_energies = Vec::new();
     frame_energies
         .try_reserve_exact(n_frames)
-        .map_err(|_| "Allocation mémoire refusée pour les énergies de trame.".to_string())?;
+        .map_err(|_| "Memory allocation denied for frame energies.".to_string())?;
     let mut max_energy = 0.0_f64;
     for f in 0..n_frames {
         let start = f * hop_length;
@@ -796,7 +796,7 @@ pub fn stream_artifact_spectral_core(
         return Ok(empty());
     }
 
-    // Indices de bins HF [hf_low_hz, hf_high_hz] et BF [lf_low_hz, lf_high_hz)
+    // HF [hf_low_hz, hf_high_hz] and LF [lf_low_hz, lf_high_hz) bin indices
     let n_fft_f = n_fft as f64;
     let mut hf_mask = vec![false; n_bins];
     let mut lf_mask = vec![false; n_bins];
@@ -819,7 +819,7 @@ pub fn stream_artifact_spectral_core(
         Vec::new()
     };
 
-    // Passe FFT unique en Stream Fusion L1d (aucune matrice STFT 2D allouée)
+    // Single FFT pass in L1d Stream Fusion (no 2D STFT matrix allocated)
     let mut planner = FftPlanner::<f64>::new();
     let fft_fwd = planner.plan_fft_forward(n_fft);
     let mut fft_buf = vec![Complex::new(0.0_f64, 0.0_f64); n_fft];
@@ -828,11 +828,11 @@ pub fn stream_artifact_spectral_core(
     let mut hf_env = Vec::new();
     hf_env
         .try_reserve_exact(active_frame_count)
-        .map_err(|_| "Allocation mémoire refusée pour hf_env.".to_string())?;
+        .map_err(|_| "Memory allocation denied for hf_env.".to_string())?;
     let mut lf_env = Vec::new();
     lf_env
         .try_reserve_exact(active_frame_count)
-        .map_err(|_| "Allocation mémoire refusée pour lf_env.".to_string())?;
+        .map_err(|_| "Memory allocation denied for lf_env.".to_string())?;
     let mut mean_power = vec![0.0_f64; n_bins];
 
     let step = if compute_phase && active_frame_count >= 4_usize.saturating_mul(frame_step) {
@@ -841,7 +841,7 @@ pub fn stream_artifact_spectral_core(
         1
     };
 
-    // Tampon circulaire L1d de 3 trames pour la cohérence de phase différentielle d'ordre 2
+    // 3-frame L1d circular buffer for second-order differential phase coherence
     let mut prev2_mag = if compute_phase { vec![0.0_f64; n_bins] } else { Vec::new() };
     let mut prev1_mag = if compute_phase { vec![0.0_f64; n_bins] } else { Vec::new() };
     let mut prev2_phase = if compute_phase { vec![0.0_f64; n_bins] } else { Vec::new() };
@@ -1062,30 +1062,30 @@ mod tests {
         let n_frames = 15;
         let n_bins = 15;
         let mut mag = vec![0.0_f64; n_frames * n_bins];
-        // Ligne horizontale (harmonique) au bin 5
+        // Horizontal line (harmonic) at bin 5
         for t in 0..n_frames {
             mag[t * n_bins + 5] = 10.0;
         }
-        // Colonne verticale (percussif) à la trame 7
+        // Vertical column (percussive) at frame 7
         for b in 0..n_bins {
             mag[7 * n_bins + b] = 10.0;
         }
         let mask = hpss_harmonic_mask_core(&mag, n_frames, n_bins, 7, 7, 2.0).unwrap();
-        assert!(mask[2 * n_bins + 5] > 0.9, "Harmonique doit être > 0.9");
-        assert!(mask[7 * n_bins + 12] < 0.1, "Percussif doit être < 0.1");
+        assert!(mask[2 * n_bins + 5] > 0.9, "Harmonic must be > 0.9");
+        assert!(mask[7 * n_bins + 12] < 0.1, "Percussive must be < 0.1");
     }
 
     #[test]
     fn test_reassigned_stft_sub_cent_accuracy() {
         let sr = 22050_usize;
-        let target_hz = 443.7_f64; // entre deux bins FFT
+        let target_hz = 443.7_f64; // between two FFT bins
         let sig: Vec<f64> = (0..4096)
             .map(|i| (2.0 * PI * target_hz * (i as f64) / (sr as f64)).sin())
             .collect();
         let (mag, freqs, n_frames, n_bins) =
             reassigned_stft_freqs_core(&sig, sr, 2048, 512).unwrap();
         assert!(n_frames > 0);
-        // Trouver le bin de pic de la trame 0
+        // Find peak bin in frame 0
         let mut best_k = 0;
         let mut best_m = -1.0;
         for (k, &m) in mag.iter().enumerate().take(n_bins) {
@@ -1104,7 +1104,7 @@ mod tests {
     #[test]
     fn test_redteam_pyin_70hz_low_thresh_and_octave_step() {
         let sr = 22050_usize;
-        // 70 Hz pur à yin_threshold = 0.02 doit rester voisé
+        // Pure 70 Hz at yin_threshold = 0.02 must remain voiced
         let sig70: Vec<f64> = (0..sr)
             .map(|i| (2.0 * PI * 70.0 * (i as f64) / (sr as f64)).sin())
             .collect();
@@ -1115,12 +1115,12 @@ mod tests {
             .zip(v_70.iter())
             .filter_map(|(&f, &v)| if v { Some(f) } else { None })
             .collect();
-        assert!(voiced_70.len() > f0_70.len() / 2, "70 Hz rejeté à thresh=0.02");
+        assert!(voiced_70.len() > f0_70.len() / 2, "70 Hz rejected at thresh=0.02");
         for f in voiced_70 {
             assert!((f - 70.0).abs() < 1.5, "f0={f}");
         }
 
-        // Saut montant 220 Hz -> 440 Hz : la 2e moitié doit suivre 440 Hz sans rester à 220 Hz
+        // Upward step 220 Hz -> 440 Hz: second half must track 440 Hz without staying at 220 Hz
         let mut step_sig = Vec::with_capacity(sr * 2);
         for i in 0..sr {
             step_sig.push((2.0 * PI * 220.0 * (i as f64) / (sr as f64)).sin());
@@ -1140,13 +1140,13 @@ mod tests {
         let ok_440 = second_half.iter().filter(|&&f| (f - 440.0).abs() < 5.0).count();
         assert!(
             ok_440 * 2 > second_half.len(),
-            "Saut montant 220->440 bloqué sur sous-harmonique : {second_half:?}"
+            "Upward step 220->440 stuck on subharmonic: {second_half:?}"
         );
     }
 
     #[test]
     fn test_redteam_hpss_and_reassigned_extremes() {
-        // kernel_time = usize::MAX sans panic et invariance [1e-200, 1e200]
+        // kernel_time = usize::MAX without panic and scale invariance across [1e-200, 1e200]
         let base: Vec<f64> = (0..100).map(|i| if i % 10 == 3 { 10.0 } else { 0.1 }).collect();
         let m1 = hpss_harmonic_mask_core(&base, 10, 10, usize::MAX, 5, 2.0).unwrap();
         assert!(m1.iter().all(|v| v.is_finite()));
@@ -1160,7 +1160,7 @@ mod tests {
             }
         }
 
-        // reassigned_stft_freqs_core : MAX_N_FFT rejeté et échelles extrêmes finies
+        // reassigned_stft_freqs_core: MAX_N_FFT rejected and extreme scales stay finite
         assert!(reassigned_stft_freqs_core(&[0.0; 10], 22050, 1 << 60, 512).is_err());
         let sr = 22050_usize;
         for scale in [1e-100_f64, 1e200_f64] {
@@ -1182,14 +1182,14 @@ mod tests {
 
     #[test]
     fn test_hpss_tiled_parity_non_multiple_and_all_regimes() {
-        // Dimensions non multiples de B_TILE=32 / T_TILE=64 pour tester tous les bords de tuiles
+        // Dimensions not multiples of B_TILE=32 / T_TILE=64 to test all tile boundaries
         let n_frames = 73_usize;
         let n_bins = 69_usize;
         let mag: Vec<f64> = (0..n_frames * n_bins)
             .map(|i| (((i * 37 + 13) % 101) as f64) * 0.1 + if i % n_bins == 11 { 8.0 } else { 0.0 })
             .collect();
 
-        // Vérification exacte contre référence scalaire sur (kt=17, kf=9)
+        // Exact check against scalar reference for (kt=17, kf=9)
         let tiled = hpss_harmonic_mask_core(&mag, n_frames, n_bins, 17, 9, 2.0).unwrap();
         let ht = 17 / 2;
         let hf = 9 / 2;
@@ -1225,13 +1225,13 @@ mod tests {
                 };
                 assert!(
                     (tiled[t * n_bins + b] - expected).abs() < 1e-12,
-                    "écart HPSS en ({t}, {b}): {} vs {expected}",
+                    "HPSS mismatch at ({t}, {b}): {} vs {expected}",
                     tiled[t * n_bins + b]
                 );
             }
         }
 
-        // Régime ht >= n_frames (kernel_time = 2 * n_frames) et grand noyau (128 < ht < n_frames)
+        // Regime ht >= n_frames (kernel_time = 2 * n_frames) and large kernel (128 < ht < n_frames)
         let big_t = 270_usize;
         let big_b = 11_usize;
         let big_mag: Vec<f64> = (0..big_t * big_b)
@@ -1259,11 +1259,11 @@ mod tests {
         assert_eq!(res.hf_env.len(), res.active_frame_count);
         assert_eq!(res.lf_env.len(), res.active_frame_count);
         assert_eq!(res.mean_power.len(), 257);
-        assert!(res.hf_phase_coherence > 0.95, "sinus pur doit être cohérent : {}", res.hf_phase_coherence);
-        assert!(res.hf_phase_anomaly < 0.05, "anomalie attendue ~0 : {}", res.hf_phase_anomaly);
+        assert!(res.hf_phase_coherence > 0.95, "pure sine must be coherent: {}", res.hf_phase_coherence);
+        assert!(res.hf_phase_anomaly < 0.05, "expected anomaly ~0: {}", res.hf_phase_anomaly);
         assert!(res.hf_energy_ratio > 0.1 && res.hf_energy_ratio < 0.5);
 
-        // Invariance d'échelle extrême (1e-200 et 1e200) + rejet NaN
+        // Extreme scale invariance (1e-200 and 1e200) + NaN rejection
         for scale in [1e-200_f64, 1e200_f64] {
             let scaled: Vec<f64> = sig.iter().map(|&v| v * scale).collect();
             let rs = stream_artifact_spectral_core(

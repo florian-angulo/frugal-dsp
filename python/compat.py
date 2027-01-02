@@ -24,7 +24,7 @@ try:
     import frugal_dsp as _rs
 except ImportError as exc:
     raise ImportError(
-        "L'extension Rust `frugal_dsp` doit être compilée (`uvx maturin develop --release`)."
+        "The Rust extension `frugal_dsp` must be compiled (`uvx maturin develop --release`)."
     ) from exc
 
 _LATEX_ESCAPE_MAP = {
@@ -47,34 +47,34 @@ def _escape_latex(text: str) -> str:
 
 def _check_int(val: object, name: str) -> int:
     if isinstance(val, (bool, np.bool_)) or not isinstance(val, (int, np.integer)):
-        raise ValueError(f"{name} doit être un entier (bool interdit).")
+        raise ValueError(f"{name} must be an integer (bool forbidden).")
     return int(val)
 
 
 def _check_float(val: object, name: str) -> float:
     if isinstance(val, (bool, np.bool_, complex, np.complexfloating)):
-        raise ValueError(f"{name} doit être un réel (bool/complex interdits).")
+        raise ValueError(f"{name} must be a real number (bool/complex forbidden).")
     try:
         out = float(val)  # type: ignore[arg-type]
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} doit être un réel valide.") from exc
+        raise ValueError(f"{name} must be a valid real number.") from exc
     if not np.isfinite(out):
-        raise ValueError(f"{name} doit être fini.")
+        raise ValueError(f"{name} must be finite.")
     return out
 
 
 def _check_real_array(arr_like: object, name: str, ndim: int) -> np.ndarray:
     raw = np.asarray(arr_like)
     if raw.dtype == np.bool_ or np.iscomplexobj(raw) or raw.dtype.kind not in ("f", "i", "u"):
-        raise ValueError(f"{name} doit être un tableau numérique réel (bool/complex interdits).")
+        raise ValueError(f"{name} must be a real numeric array (bool/complex forbidden).")
     if raw.ndim != ndim:
-        raise ValueError(f"{name} doit être un tableau {ndim}D.")
+        raise ValueError(f"{name} must be a {ndim}D array.")
     return np.ascontiguousarray(raw, dtype=np.float64)
 
 
 @dataclass(frozen=True)
 class ShadowDiffReport:
-    """Rapport d'écart numérique entre `frugal_dsp` et un oracle tiers (ex. `librosa`)."""
+    """Numerical discrepancy report between `frugal_dsp` and a third-party oracle (e.g. `librosa`)."""
 
     function: str
     max_abs_diff: float
@@ -85,7 +85,7 @@ class ShadowDiffReport:
 
 @dataclass(frozen=True)
 class EfficiencyMetrics:
-    """Métriques de sobriété CPU mesurées sur une passe d'extraction."""
+    """CPU efficiency metrics measured over a single extraction pass."""
 
     audio_duration_s: float
     wall_time_s: float
@@ -103,13 +103,13 @@ def load(
     mono: bool = True,
 ) -> tuple[np.ndarray, int]:
     """
-    Signature compatible `librosa.load(path, sr=22050, mono=True)` sans sous-processus `ffmpeg`.
-    Utilise le décodeur Rust `symphonia` + rééchantillonneur Kaiser-Bessel adaptatif (> 81 dB).
+    `librosa.load(path, sr=22050, mono=True)`-compatible signature without `ffmpeg` subprocesses.
+    Uses the Rust `symphonia` decoder + adaptive Kaiser-Bessel resampler (> 81 dB).
     """
     if not isinstance(mono, bool):
-        raise ValueError("mono doit être un booléen.")
+        raise ValueError("mono must be a boolean.")
     if not mono:
-        raise ValueError("frugal_dsp.decode_audio_mono décode exclusivement en mono.")
+        raise ValueError("frugal_dsp.decode_audio_mono decodes exclusively to mono.")
     sr_i = _check_int(sr, "sr")
     audio = np.asarray(_rs.decode_audio_mono(str(path), sr_i), dtype=np.float64)
     return audio, sr_i
@@ -123,8 +123,8 @@ def stft(
     win_length: int | None = None,
 ) -> np.ndarray:
     """
-    STFT unilatérale fenêtrée Hann en Rust pur (`rustfft`, GIL relâché).
-    Retourne `(n_bins, n_frames)` pour compatibilité directe avec la convention `librosa.stft`.
+    One-sided Hann-windowed STFT in pure Rust (`rustfft`, GIL released).
+    Returns `(n_bins, n_frames)` for direct compatibility with the `librosa.stft` convention.
     """
     n_fft_i = _check_int(n_fft, "n_fft")
     hop = n_fft_i // 4 if hop_length is None else _check_int(hop_length, "hop_length")
@@ -147,10 +147,10 @@ def pyin(
     shadow_atol: float = 1e-4,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Signature compatible `librosa.pyin(...)` utilisant pYIN-Lite Viterbi O(T*K^2) en Rust.
-    Retourne `(f0_hz_with_nan, voiced_flag, voiced_probs_proxy)`.
-    Si `shadow_verify=True` (ou `frugal-dsp_SHADOW_VERIFY=1`) et `librosa` est installé, vérifie la
-    cohérence sur la piste voisée et émet un `RuntimeWarning` en cas d'écart.
+    `librosa.pyin(...)`-compatible signature using pYIN-Lite Viterbi O(T*K^2) in Rust.
+    Returns `(f0_hz_with_nan, voiced_flag, voiced_probs_proxy)`.
+    If `shadow_verify=True` (or `frugal-dsp_SHADOW_VERIFY=1`) and `librosa` is installed, checks
+    consistency on the voiced track and emits a `RuntimeWarning` on discrepancy.
     """
     sr_i = _check_int(sr, "sr")
     fl_i = _check_int(frame_length, "frame_length")
@@ -160,9 +160,9 @@ def pyin(
     yin_f = _check_float(yin_threshold, "yin_threshold")
     tol_f = _check_float(shadow_atol, "shadow_atol")
     if tol_f < 0.0:
-        raise ValueError("shadow_atol doit être >= 0.")
+        raise ValueError("shadow_atol must be >= 0.")
     if shadow_verify is not None and not isinstance(shadow_verify, bool):
-        raise ValueError("shadow_verify doit être un booléen ou None.")
+        raise ValueError("shadow_verify must be a boolean or None.")
 
     arr = _check_real_array(y, "y", ndim=1)
     f0_raw, voiced = _rs.track_f0_pyin_viterbi_rs(arr, sr_i, fl_i, hop, fmin_f, fmax_f, yin_f)
@@ -190,7 +190,7 @@ def pyin(
         )
         if rep is not None and not rep.within_tol:
             warnings.warn(
-                f"Shadow diff pyin hors tolérance : max_abs_diff={rep.max_abs_diff:.6g} > tol={rep.tol:.6g}",
+                f"Shadow diff pyin out of tolerance: max_abs_diff={rep.max_abs_diff:.6g} > tol={rep.tol:.6g}",
                 RuntimeWarning,
                 stacklevel=2,
             )
@@ -210,7 +210,7 @@ def _run_shadow_check_pyin(
     hop_length: int = 512,
     tol: float = 1e-4,
 ) -> ShadowDiffReport | None:
-    """Compare optionnellement la piste F0 voisée contre `librosa.pyin` si installé."""
+    """Optionally compare the voiced F0 track against `librosa.pyin` if installed."""
     try:
         import librosa  # type: ignore[import-not-found]
     except ImportError:
@@ -249,10 +249,10 @@ def hpss_harmonic_mask(
     kernel_size: int | tuple[int, int] = 17,
     power: float = 2.0,
 ) -> np.ndarray:
-    """Masque souple harmonique HPSS (entrée `(n_bins, n_frames)`, sortie `(n_bins, n_frames)`)."""
+    """HPSS soft harmonic mask (input `(n_bins, n_frames)`, output `(n_bins, n_frames)`)."""
     if isinstance(kernel_size, tuple):
         if len(kernel_size) != 2:
-            raise ValueError("kernel_size tuple doit contenir exactement 2 entiers (kt, kf).")
+            raise ValueError("kernel_size tuple must contain exactly 2 integers (kt, kf).")
         kt = _check_int(kernel_size[0], "kernel_size[0]")
         kf = _check_int(kernel_size[1], "kernel_size[1]")
     else:
@@ -270,15 +270,15 @@ def measure_efficiency(
     *,
     nominal_tdp_watts: float = 15.0,
 ) -> tuple[Any, EfficiencyMetrics]:
-    """Chronomètre une fonction d'extraction CPU, mesure le pic heap Python et estime `mWh / min`."""
+    """Time a CPU extraction function, measure peak Python heap usage, and estimate `mWh / min`."""
     if not callable(fn):
-        raise ValueError("fn doit être appelable.")
+        raise ValueError("fn must be callable.")
     dur_f = _check_float(audio_duration_s, "audio_duration_s")
     tdp_f = _check_float(nominal_tdp_watts, "nominal_tdp_watts")
     if dur_f <= 0.0:
-        raise ValueError("audio_duration_s doit être strictement positif.")
+        raise ValueError("audio_duration_s must be strictly positive.")
     if tdp_f <= 0.0:
-        raise ValueError("nominal_tdp_watts doit être strictement positif.")
+        raise ValueError("nominal_tdp_watts must be strictly positive.")
 
     was_tracing = tracemalloc.is_tracing()
     if not was_tracing:
@@ -297,7 +297,7 @@ def measure_efficiency(
     peak_heap_mb = max(peak_bytes / (1024.0 * 1024.0), 0.01)
     rtf = wall_s / dur_f
     speed = 1.0 / rtf
-    # 1 minute d'audio traitée en (60 * rtf) secondes à tdp_f => Wh = W * s / 3600 => mWh = W * s / 3.6
+    # 1 minute of audio processed in (60 * rtf) seconds at tdp_f => Wh = W * s / 3600 => mWh = W * s / 3.6
     energy_mwh_per_min = (tdp_f * (60.0 * rtf)) / 3.6
     return result, EfficiencyMetrics(
         audio_duration_s=dur_f,
@@ -316,10 +316,10 @@ def efficiency_card_latex(
     pipeline_name: str = "frugal-dsp (Rust CPU)",
     grid_g_co2_per_kwh: float = 380.0,
 ) -> str:
-    """Génère un encart LaTeX `MIR Efficiency Card` prêt à coller dans un article ISMIR / TISMIR."""
+    """Generate a LaTeX `MIR Efficiency Card` table ready to paste into an ISMIR / TISMIR paper."""
     grid_f = _check_float(grid_g_co2_per_kwh, "grid_g_co2_per_kwh")
     if grid_f < 0.0:
-        raise ValueError("grid_g_co2_per_kwh doit être >= 0.")
+        raise ValueError("grid_g_co2_per_kwh must be >= 0.")
     safe_name = _escape_latex(str(pipeline_name))
     co2_mg_per_min = metrics.energy_mwh_per_min * (grid_f / 1000.0)
     return (

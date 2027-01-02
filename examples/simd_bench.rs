@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Benchmark reproductible 1 cœur CPU pour frugal-dsp v0.2 (SIMD portable 0 unsafe).
-//! Exécution : `cargo run --release --example simd_bench`
+//! Reproducible single-core CPU benchmark for frugal-dsp v0.2 (portable safe SIMD, 0 unsafe).
+//! Run with: `cargo run --release --example simd_bench`
 
 use std::time::Instant;
 

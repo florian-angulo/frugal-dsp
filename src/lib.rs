@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Bindings PyO3 pour le micro-noyau Rust `frugal_dsp`.
+//! PyO3 bindings for the `frugal_dsp` Rust micro-kernel.
 #![allow(clippy::too_many_arguments, clippy::needless_range_loop, clippy::manual_range_contains)]
 
 pub mod advanced;
@@ -37,7 +37,7 @@ type PyStreamArtifact<'py> = (
     usize,
 );
 
-/// Construit un `Array2<T>` en vérifiant l'absence de débordement d'octets (`<= isize::MAX`).
+/// Builds an `Array2<T>` while checking against byte-size overflow (`<= isize::MAX`).
 fn checked_array2<T>(
     n_frames: usize,
     n_bins: usize,
@@ -50,14 +50,14 @@ fn checked_array2<T>(
         .is_some_and(|b| b <= (isize::MAX as usize));
     if !bytes_ok {
         return Err(PyValueError::new_err(format!(
-            "Dimensions {ctx} ({n_frames}x{n_bins}) dépassent la capacité mémoire adressable."
+            "Dimensions for {ctx} ({n_frames}x{n_bins}) exceed addressable memory capacity."
         )));
     }
     numpy::ndarray::Array2::from_shape_vec((n_frames, n_bins), data)
-        .map_err(|e| PyValueError::new_err(format!("Erreur shape {ctx} : {e}")))
+        .map_err(|e| PyValueError::new_err(format!("Shape error for {ctx}: {e}")))
 }
 
-/// Détecte `bool` Python et scalaires booléens NumPy (`np.bool_`, `dtype.kind == "b"`).
+/// Detects Python `bool` and NumPy boolean scalars (`np.bool_`, `dtype.kind == "b"`).
 fn is_bool_like(obj: &Bound<'_, PyAny>) -> bool {
     if obj.is_instance_of::<PyBool>() {
         return true;
@@ -68,13 +68,13 @@ fn is_bool_like(obj: &Bound<'_, PyAny>) -> bool {
         .is_ok_and(|k| k == "b")
 }
 
-/// Vérifie l'alignement mémoire NumPy avant emprunt zéro-copie (`as_slice` exige l'alignement Rust).
+/// Checks NumPy memory alignment before zero-copy borrowing (`as_slice` requires Rust alignment).
 fn require_aligned_array(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<()> {
     if let Ok(flags) = obj.getattr("flags") {
         if let Ok(aligned) = flags.getattr("aligned").and_then(|a| a.extract::<bool>()) {
             if !aligned {
                 return Err(PyValueError::new_err(format!(
-                    "{name} doit être un tableau NumPy aligné en mémoire (flags.aligned=True)."
+                    "{name} must be a memory-aligned NumPy array (flags.aligned=True)."
                 )));
             }
         }
@@ -82,32 +82,32 @@ fn require_aligned_array(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<()> {
     Ok(())
 }
 
-/// Extrait un `usize` en rejetant explicitement `bool`/`np.bool_` et les valeurs négatives par `ValueError`.
+/// Extracts a `usize` while explicitly rejecting `bool`/`np.bool_` and negative values with `ValueError`.
 fn extract_strict_usize(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<usize> {
     if is_bool_like(obj) {
         return Err(PyValueError::new_err(format!(
-            "{name} ne doit pas être un booléen."
+            "{name} must not be a boolean."
         )));
     }
     obj.extract::<usize>().map_err(|_| {
         PyValueError::new_err(format!(
-            "{name} doit être un entier non négatif valide."
+            "{name} must be a valid non-negative integer."
         ))
     })
 }
 
-/// Extrait un `f64` en rejetant explicitement `bool`/`np.bool_` par `ValueError`.
+/// Extracts an `f64` while explicitly rejecting `bool`/`np.bool_` with `ValueError`.
 fn extract_strict_f64(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<f64> {
     if is_bool_like(obj) {
         return Err(PyValueError::new_err(format!(
-            "{name} ne doit pas être un booléen."
+            "{name} must not be a boolean."
         )));
     }
     obj.extract::<f64>()
-        .map_err(|_| PyValueError::new_err(format!("{name} doit être un réel valide.")))
+        .map_err(|_| PyValueError::new_err(format!("{name} must be a valid real number.")))
 }
 
-/// Entrée 1D numérique réelle zéro-copie lorsque déjà `float64` C-contigu.
+/// Zero-copy 1D real numeric input when already C-contiguous `float64`.
 enum Signal1D<'py> {
     Borrowed(PyReadonlyArray1<'py, f64>),
     Owned(Vec<f64>),
@@ -117,22 +117,22 @@ impl<'py> Signal1D<'py> {
     fn as_slice(&self, name: &str) -> PyResult<&[f64]> {
         match self {
             Signal1D::Borrowed(arr) => arr.as_slice().map_err(|_| {
-                PyValueError::new_err(format!("{name} doit être un tableau NumPy 1D contigu."))
+                PyValueError::new_err(format!("{name} must be a contiguous 1D NumPy array."))
             }),
             Signal1D::Owned(v) => Ok(v.as_slice()),
         }
     }
 }
 
-/// Vérifie qu'un objet NumPy n'est ni `bool` ni `complex` avant emprunt zéro-copie (`f64`)
-/// ou conversion contrôlée (`f32`/`i64`/`i32`).
+/// Verifies that a NumPy object is neither `bool` nor `complex` before zero-copy borrowing (`f64`)
+/// or controlled conversion (`f32`/`i64`/`i32`).
 fn extract_f64_1d<'py>(obj: &Bound<'py, PyAny>, name: &str) -> PyResult<Signal1D<'py>> {
     if let Ok(dtype) = obj.getattr("dtype") {
         if let Ok(kind_obj) = dtype.getattr("kind") {
             if let Ok(kind) = kind_obj.extract::<String>() {
                 if kind == "b" || kind == "c" || kind == "U" || kind == "S" || kind == "O" {
                     return Err(PyValueError::new_err(format!(
-                        "{name} ne doit pas être de type booléen, complexe ou texte (dtype.kind={kind})."
+                        "{name} must not be boolean, complex, or text (dtype.kind={kind})."
                     )));
                 }
             }
@@ -143,7 +143,7 @@ fn extract_f64_1d<'py>(obj: &Bound<'py, PyAny>, name: &str) -> PyResult<Signal1D
 
     let non_contig = || {
         PyValueError::new_err(format!(
-            "{name} doit être un tableau NumPy 1D contigu."
+            "{name} must be a contiguous 1D NumPy array."
         ))
     };
 
@@ -180,11 +180,11 @@ fn extract_f64_1d<'py>(obj: &Bound<'py, PyAny>, name: &str) -> PyResult<Signal1D
     }
 
     Err(PyValueError::new_err(format!(
-        "{name} doit être un tableau NumPy 1D numérique réel (float64/float32/int)."
+        "{name} must be a real numeric 1D NumPy array (float64/float32/int)."
     )))
 }
 
-/// Emprunte un masque booléen 1D strict sans copie.
+/// Zero-copy borrow of a strict 1D boolean mask.
 fn extract_bool_1d<'py>(
     obj: &Bound<'py, PyAny>,
     name: &str,
@@ -192,16 +192,16 @@ fn extract_bool_1d<'py>(
     require_aligned_array(obj, name)?;
     if let Ok(arr) = obj.extract::<PyReadonlyArray1<'py, bool>>() {
         let _ = arr.as_slice().map_err(|_| {
-            PyValueError::new_err(format!("{name} doit être un tableau NumPy 1D contigu."))
+            PyValueError::new_err(format!("{name} must be a contiguous 1D NumPy array."))
         })?;
         return Ok(arr);
     }
     Err(PyValueError::new_err(format!(
-        "{name} doit être un tableau NumPy 1D de booléens."
+        "{name} must be a 1D boolean NumPy array."
     )))
 }
 
-/// Décode un fichier audio (OGG/Vorbis, FLAC, WAV, MP3) en signal mono float64.
+/// Decodes an audio file (OGG/Vorbis, FLAC, WAV, MP3) into a mono float64 signal.
 #[pyfunction]
 #[pyo3(signature = (path, target_sr=None))]
 fn decode_audio_mono<'py>(
@@ -222,7 +222,7 @@ fn decode_audio_mono<'py>(
     Ok(samples.into_pyarray(py))
 }
 
-/// Suivi F0 CMNDF (YIN) par FFT exacte (`rustfft`).
+/// CMNDF (YIN) F0 tracking via exact FFT (`rustfft`).
 #[pyfunction]
 #[pyo3(signature = (signal, sr, frame_length=None, hop_length=None, fmin_hz=None, fmax_hz=None, yin_threshold=None))]
 #[allow(clippy::too_many_arguments)]
@@ -262,7 +262,7 @@ fn track_f0_cmndf_rs<'py>(
     let (f0s, voiced) = match sig {
         Signal1D::Borrowed(arr) => {
             let slice = arr.as_slice().map_err(|_| {
-                PyValueError::new_err("signal doit être un tableau NumPy 1D contigu.")
+                PyValueError::new_err("signal must be a contiguous 1D NumPy array.")
             })?;
             dsp::track_f0_cmndf_core(slice, sr_val, fl_val, hop_val, fmin_val, fmax_val, yin_val)
         }
@@ -274,7 +274,7 @@ fn track_f0_cmndf_rs<'py>(
     Ok((f0s.into_pyarray(py), voiced.into_pyarray(py)))
 }
 
-/// Lissage M-estimateur en espace log2 anti-vibrato préservant les transitions de notes.
+/// Anti-vibrato log2-space M-estimator smoothing preserving note transitions.
 #[pyfunction]
 #[pyo3(signature = (f0_hz, voiced_mask, window_frames=None, max_jump_cents=None))]
 fn smooth_f0_median_rs<'py>(
@@ -296,14 +296,14 @@ fn smooth_f0_median_rs<'py>(
     };
     let f0_slice = f0.as_slice("f0_hz")?;
     let mask_slice = mask.as_slice().map_err(|_| {
-        PyValueError::new_err("voiced_mask doit être un tableau NumPy 1D contigu.")
+        PyValueError::new_err("voiced_mask must be a contiguous 1D NumPy array.")
     })?;
     let out = dsp::smooth_f0_median_core(f0_slice, mask_slice, win_val, jump_val)
         .map_err(PyValueError::new_err)?;
     Ok(out.into_pyarray(py))
 }
 
-/// Détection de maxima locaux circulaires et proéminence topologique exacte sur S^1.
+/// Circular local maxima detection and exact topological prominence on S^1.
 #[pyfunction]
 fn circular_local_maxima_prominence_rs(
     py: Python<'_>,
@@ -313,7 +313,7 @@ fn circular_local_maxima_prominence_rs(
     match y {
         Signal1D::Borrowed(arr) => {
             let slice = arr.as_slice().map_err(|_| {
-                PyValueError::new_err("density doit être un tableau NumPy 1D contigu.")
+                PyValueError::new_err("density must be a contiguous 1D NumPy array.")
             })?;
             dsp::circular_local_maxima_prominence_core(slice)
         }
@@ -324,7 +324,7 @@ fn circular_local_maxima_prominence_rs(
     .map_err(PyValueError::new_err)
 }
 
-/// Calcule les comptes HPCP harmoniques (`counts`, `active_frame_count`) par STFT haute résolution.
+/// Computes harmonic HPCP counts (`counts`, `active_frame_count`) via high-resolution STFT.
 #[pyfunction]
 #[pyo3(signature = (signal, sr, ref_hz=None, n_fft=None, hop_length=None, fmin_hz=None, fmax_hz=None, step_cents=None, n_bins=None, n_harmonics=None, harmonic_decay=None))]
 #[allow(clippy::too_many_arguments)]
@@ -384,7 +384,7 @@ fn compute_hpcp_counts_rs<'py>(
     let (counts, active_count) = match sig {
         Signal1D::Borrowed(arr) => {
             let slice = arr.as_slice().map_err(|_| {
-                PyValueError::new_err("signal doit être un tableau NumPy 1D contigu.")
+                PyValueError::new_err("signal must be a contiguous 1D NumPy array.")
             })?;
             dsp::compute_hpcp_counts_core(
                 slice,
@@ -420,7 +420,7 @@ fn compute_hpcp_counts_rs<'py>(
     Ok((counts.into_pyarray(py), active_count))
 }
 
-/// Calcule une STFT complexe unilatérale fenêtrée Hann `(n_frames, n_fft // 2 + 1)`.
+/// Computes a one-sided Hann-windowed complex STFT `(n_frames, n_fft // 2 + 1)`.
 #[pyfunction]
 #[pyo3(signature = (signal, n_fft, hop_length, win_length=None))]
 fn stft_hann_rfft_rs<'py>(
@@ -440,7 +440,7 @@ fn stft_hann_rfft_rs<'py>(
     let (data, n_frames, n_bins) = match sig {
         Signal1D::Borrowed(arr) => {
             let slice = arr.as_slice().map_err(|_| {
-                PyValueError::new_err("signal doit être un tableau NumPy 1D contigu.")
+                PyValueError::new_err("signal must be a contiguous 1D NumPy array.")
             })?;
             dsp::stft_hann_rfft_core(slice, nfft_val, hop_val, wlen_val)
         }
@@ -453,7 +453,7 @@ fn stft_hann_rfft_rs<'py>(
     Ok(arr.into_pyarray(py))
 }
 
-/// P1 : Suivi F0 probabiliste pYIN-Lite (K=3 candidats CMNDF + Viterbi en espace log2).
+/// P1: Probabilistic pYIN-Lite F0 tracking (K=3 CMNDF candidates + Viterbi in log2 space).
 #[pyfunction]
 #[pyo3(signature = (signal, sr, frame_length=None, hop_length=None, fmin_hz=None, fmax_hz=None, yin_threshold=None))]
 #[allow(clippy::too_many_arguments)]
@@ -492,7 +492,7 @@ fn track_f0_pyin_viterbi_rs<'py>(
     let (f0s, voiced) = match sig {
         Signal1D::Borrowed(arr) => {
             let slice = arr.as_slice().map_err(|_| {
-                PyValueError::new_err("signal doit être un tableau NumPy 1D contigu.")
+                PyValueError::new_err("signal must be a contiguous 1D NumPy array.")
             })?;
             advanced::track_f0_pyin_viterbi_core(
                 slice, sr_val, fl_val, hop_val, fmin_val, fmax_val, yin_val,
@@ -508,7 +508,7 @@ fn track_f0_pyin_viterbi_rs<'py>(
     Ok((f0s.into_pyarray(py), voiced.into_pyarray(py)))
 }
 
-/// P2 : Masque souple harmonique HPSS par filtre médian 1D séparable (emprunt zéro-copie).
+/// P2: Soft HPSS harmonic mask via separable 1D median filtering (zero-copy borrow).
 #[pyfunction]
 #[pyo3(signature = (mag, kernel_time=None, kernel_freq=None, power=None))]
 fn hpss_harmonic_mask_rs<'py>(
@@ -523,7 +523,7 @@ fn hpss_harmonic_mask_rs<'py>(
             if let Ok(kind) = kind_obj.extract::<String>() {
                 if kind == "b" || kind == "c" || kind == "U" || kind == "S" || kind == "O" {
                     return Err(PyValueError::new_err(format!(
-                        "mag ne doit pas être de type booléen, complexe ou texte (dtype.kind={kind})."
+                        "mag must not be boolean, complex, or text (dtype.kind={kind})."
                     )));
                 }
             }
@@ -531,18 +531,18 @@ fn hpss_harmonic_mask_rs<'py>(
     }
     require_aligned_array(mag, "mag")?;
     let arr = mag.extract::<PyReadonlyArray2<'_, f64>>().map_err(|_| {
-        PyValueError::new_err("mag doit être un tableau NumPy 2D float64 C-contigu.")
+        PyValueError::new_err("mag must be a C-contiguous 2D float64 NumPy array.")
     })?;
     if !arr.as_array().is_standard_layout() {
         return Err(PyValueError::new_err(
-            "mag doit être un tableau NumPy 2D float64 C-contigu (utilisez np.ascontiguousarray).",
+            "mag must be a C-contiguous 2D float64 NumPy array (use np.ascontiguousarray).",
         ));
     }
     let shape = arr.shape();
     let (n_frames, n_bins) = (shape[0], shape[1]);
     let data = arr
         .as_slice()
-        .map_err(|_| PyValueError::new_err("mag doit être C-contigu."))?;
+        .map_err(|_| PyValueError::new_err("mag must be C-contiguous."))?;
     let kt = match kernel_time {
         Some(o) => extract_strict_usize(o, "kernel_time")?,
         None => 17,
@@ -561,7 +561,7 @@ fn hpss_harmonic_mask_rs<'py>(
     Ok(out.into_pyarray(py))
 }
 
-/// P3 : Spectrogramme réassigné (Auger & Flandrin 1995) retournant `(mag, inst_freq_hz)`.
+/// P3: Reassigned spectrogram (Auger & Flandrin 1995) returning `(mag, inst_freq_hz)`.
 #[pyfunction]
 #[pyo3(signature = (signal, sr, n_fft=None, hop_length=None))]
 fn reassigned_stft_freqs_rs<'py>(
@@ -584,7 +584,7 @@ fn reassigned_stft_freqs_rs<'py>(
     let (mag, freqs, n_frames, n_bins) = match sig {
         Signal1D::Borrowed(arr) => {
             let slice = arr.as_slice().map_err(|_| {
-                PyValueError::new_err("signal doit être un tableau NumPy 1D contigu.")
+                PyValueError::new_err("signal must be a contiguous 1D NumPy array.")
             })?;
             advanced::reassigned_stft_freqs_core(slice, sr_val, nfft_val, hop_val)
         }
@@ -593,13 +593,13 @@ fn reassigned_stft_freqs_rs<'py>(
         }),
     }
     .map_err(PyValueError::new_err)?;
-    let mag_arr = checked_array2(n_frames, n_bins, mag, "mag STFT réassignée")?;
-    let freq_arr = checked_array2(n_frames, n_bins, freqs, "freqs STFT réassignée")?;
+    let mag_arr = checked_array2(n_frames, n_bins, mag, "reassigned STFT mag")?;
+    let freq_arr = checked_array2(n_frames, n_bins, freqs, "reassigned STFT freqs")?;
     Ok((mag_arr.into_pyarray(py), freq_arr.into_pyarray(py)))
 }
 
-/// P4 : Réduction spectrale Question 2 en une passe (*Stream Fusion* L1d, zéro STFT 2D).
-/// Retourne `(hf_env, lf_env, mean_power, hf_phase_coh, lf_phase_coh, hf_phase_anom, hf_ratio, active_frames)`.
+/// P4: Single-pass spectral reduction (L1d Stream Fusion, zero 2D STFT).
+/// Returns `(hf_env, lf_env, mean_power, hf_phase_coh, lf_phase_coh, hf_phase_anom, hf_ratio, active_frames)`.
 #[pyfunction]
 #[pyo3(signature = (
     signal,
@@ -667,7 +667,7 @@ fn stream_artifact_spectral_rs<'py>(
     let do_phase = match compute_phase {
         Some(o) => {
             if !o.is_instance_of::<PyBool>() {
-                return Err(PyValueError::new_err("compute_phase doit être un booléen."));
+                return Err(PyValueError::new_err("compute_phase must be a boolean."));
             }
             o.extract::<bool>()?
         }
@@ -677,7 +677,7 @@ fn stream_artifact_spectral_rs<'py>(
     let res = match sig {
         Signal1D::Borrowed(arr) => {
             let slice = arr.as_slice().map_err(|_| {
-                PyValueError::new_err("signal doit être un tableau NumPy 1D contigu.")
+                PyValueError::new_err("signal must be a contiguous 1D NumPy array.")
             })?;
             advanced::stream_artifact_spectral_core(
                 slice, sr_val, nfft_val, hop_val, wlen_val, hf_lo, hf_hi, lf_lo, lf_hi, step_val,
@@ -719,7 +719,7 @@ fn istft_hann_irfft_rs<'py>(
     let (n_bins, n_frames) = (shape[0], shape[1]);
     let slice = stft
         .as_slice()
-        .map_err(|_| PyValueError::new_err("stft doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("stft must be a contiguous 2D NumPy array."))?;
     let wlen = win_length.unwrap_or(n_fft);
     let out = descriptors::istft_hann_irfft(slice, n_bins, n_frames, n_fft, hop_length, wlen, length);
     Ok(out.into_pyarray(py))
@@ -735,7 +735,7 @@ fn rms_rs<'py>(
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = signal
         .as_slice()
-        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("signal must be a contiguous 1D NumPy array."))?;
     Ok(descriptors::rms_frames(slice, frame_length, hop_length).into_pyarray(py))
 }
 
@@ -749,7 +749,7 @@ fn zero_crossing_rate_rs<'py>(
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = signal
         .as_slice()
-        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("signal must be a contiguous 1D NumPy array."))?;
     Ok(descriptors::zero_crossing_rate_frames(slice, frame_length, hop_length).into_pyarray(py))
 }
 
@@ -763,7 +763,7 @@ fn spectral_centroid_rs<'py>(
     let shape = mag.shape();
     let slice = mag
         .as_slice()
-        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("mag must be a contiguous 2D NumPy array."))?;
     Ok(descriptors::spectral_centroid(slice, shape[0], shape[1], sr, n_fft).into_pyarray(py))
 }
 
@@ -779,7 +779,7 @@ fn spectral_bandwidth_rs<'py>(
     let shape = mag.shape();
     let slice = mag
         .as_slice()
-        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("mag must be a contiguous 2D NumPy array."))?;
     Ok(descriptors::spectral_bandwidth(slice, shape[0], shape[1], sr, n_fft, p).into_pyarray(py))
 }
 
@@ -795,7 +795,7 @@ fn spectral_rolloff_rs<'py>(
     let shape = mag.shape();
     let slice = mag
         .as_slice()
-        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("mag must be a contiguous 2D NumPy array."))?;
     Ok(descriptors::spectral_rolloff(slice, shape[0], shape[1], sr, n_fft, roll_percent).into_pyarray(py))
 }
 
@@ -809,7 +809,7 @@ fn spectral_flatness_rs<'py>(
     let shape = mag.shape();
     let slice = mag
         .as_slice()
-        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("mag must be a contiguous 2D NumPy array."))?;
     Ok(descriptors::spectral_flatness(slice, shape[0], shape[1], amin).into_pyarray(py))
 }
 
@@ -824,7 +824,7 @@ fn power_to_db_rs<'py>(
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = power
         .as_slice()
-        .map_err(|_| PyValueError::new_err("power doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("power must be a contiguous 1D NumPy array."))?;
     Ok(descriptors::power_to_db(slice, ref_val, amin, top_db).into_pyarray(py))
 }
 
@@ -867,7 +867,7 @@ fn melspectrogram_rs<'py>(
     let (n_bins, n_frames) = (shape[0], shape[1]);
     let slice = power
         .as_slice()
-        .map_err(|_| PyValueError::new_err("power doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("power must be a contiguous 2D NumPy array."))?;
     let f_hi = fmax.unwrap_or((sr as f64) * 0.5);
     let data = mel::melspectrogram(slice, n_bins, n_frames, sr, n_fft, n_mels, fmin, f_hi, htk, slaney_norm);
     PyArray2::from_vec2(
@@ -889,7 +889,7 @@ fn mfcc_rs<'py>(
     let (n_mels, n_frames) = (shape[0], shape[1]);
     let slice = mel_power
         .as_slice()
-        .map_err(|_| PyValueError::new_err("mel_power doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("mel_power must be a contiguous 2D NumPy array."))?;
     let data = mel::mfcc_from_mel(slice, n_mels, n_frames, n_mfcc, amin);
     PyArray2::from_vec2(
         py,
@@ -908,7 +908,7 @@ fn onset_strength_rs<'py>(
     let shape = mag.shape();
     let slice = mag
         .as_slice()
-        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("mag must be a contiguous 2D NumPy array."))?;
     Ok(mel::onset_strength(slice, shape[0], shape[1], amin).into_pyarray(py))
 }
 
@@ -924,7 +924,7 @@ fn tempo_rs(
 ) -> PyResult<f64> {
     let slice = onset_env
         .as_slice()
-        .map_err(|_| PyValueError::new_err("onset_env doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("onset_env must be a contiguous 1D NumPy array."))?;
     Ok(rhythm::estimate_tempo(slice, sr, hop_length, start_bpm, bpm_min, bpm_max))
 }
 
@@ -939,7 +939,7 @@ fn beat_track_rs(
 ) -> PyResult<Vec<usize>> {
     let slice = onset_env
         .as_slice()
-        .map_err(|_| PyValueError::new_err("onset_env doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("onset_env must be a contiguous 1D NumPy array."))?;
     Ok(rhythm::beat_track(slice, sr, hop_length, bpm, tightness))
 }
 
@@ -958,7 +958,7 @@ fn spectral_contrast_rs<'py>(
     let (n_bins, n_frames) = (shape[0], shape[1]);
     let slice = mag
         .as_slice()
-        .map_err(|_| PyValueError::new_err("mag doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("mag must be a contiguous 2D NumPy array."))?;
     let data = rhythm::spectral_contrast(slice, n_bins, n_frames, sr, n_fft, fmin, n_bands, quantile);
     PyArray2::from_vec2(
         py,
@@ -978,7 +978,7 @@ fn trim_silence_rs<'py>(
 ) -> PyResult<(Bound<'py, PyArray1<f64>>, usize, usize)> {
     let slice = signal
         .as_slice()
-        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("signal must be a contiguous 1D NumPy array."))?;
     let (trimmed, s, e) = effects::trim_silence(slice, top_db, frame_length, hop_length);
     Ok((trimmed.into_pyarray(py), s, e))
 }
@@ -994,7 +994,7 @@ fn delta_features_rs<'py>(
     let (n_features, n_frames) = (shape[0], shape[1]);
     let slice = data
         .as_slice()
-        .map_err(|_| PyValueError::new_err("data doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("data must be a contiguous 2D NumPy array."))?;
     let out = effects::delta_features(slice, n_features, n_frames, width);
     PyArray2::from_vec2(
         py,
@@ -1013,7 +1013,7 @@ fn normalize_rms_rs<'py>(
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = signal
         .as_slice()
-        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("signal must be a contiguous 1D NumPy array."))?;
     Ok(effects::normalize_rms(slice, target_db, ceiling_db).into_pyarray(py))
 }
 
@@ -1031,7 +1031,7 @@ fn cqt_mag_rs<'py>(
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
     let slice = signal
         .as_slice()
-        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("signal must be a contiguous 1D NumPy array."))?;
     let n_frames = if slice.is_empty() || hop_length == 0 {
         0
     } else {
@@ -1060,7 +1060,7 @@ fn phase_vocoder_rs<'py>(
     let (n_bins, n_frames) = (shape[0], shape[1]);
     let slice = stft
         .as_slice()
-        .map_err(|_| PyValueError::new_err("stft doit être un tableau NumPy 2D contigu."))?;
+        .map_err(|_| PyValueError::new_err("stft must be a contiguous 2D NumPy array."))?;
     let (out, n_out) = phase_vocoder::phase_vocoder(slice, n_bins, n_frames, hop_length, rate);
     if n_out == 0 || out.is_empty() {
         return Ok(PyArray2::zeros(py, [0, 0], false));
@@ -1083,7 +1083,7 @@ fn amplitude_to_db_rs<'py>(
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = amp
         .as_slice()
-        .map_err(|_| PyValueError::new_err("amp doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("amp must be a contiguous 1D NumPy array."))?;
     Ok(extras::amplitude_to_db(slice, ref_val, amin, top_db).into_pyarray(py))
 }
 
@@ -1096,7 +1096,7 @@ fn preemphasis_rs<'py>(
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = signal
         .as_slice()
-        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("signal must be a contiguous 1D NumPy array."))?;
     Ok(extras::preemphasis(slice, coef).into_pyarray(py))
 }
 
@@ -1109,7 +1109,7 @@ fn deemphasis_rs<'py>(
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = signal
         .as_slice()
-        .map_err(|_| PyValueError::new_err("signal doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("signal must be a contiguous 1D NumPy array."))?;
     Ok(extras::deemphasis(slice, coef).into_pyarray(py))
 }
 
@@ -1122,7 +1122,7 @@ fn onset_detect_rs(
 ) -> PyResult<Vec<usize>> {
     let slice = onset_env
         .as_slice()
-        .map_err(|_| PyValueError::new_err("onset_env doit être un tableau NumPy 1D contigu."))?;
+        .map_err(|_| PyValueError::new_err("onset_env must be a contiguous 1D NumPy array."))?;
     Ok(extras::onset_detect(slice, threshold, wait))
 }
 

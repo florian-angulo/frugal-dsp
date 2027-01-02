@@ -51,7 +51,7 @@ def test_compat_redteam_guards_and_latex_escaping(monkeypatch) -> None:
     t = np.arange(sr // 2, dtype=np.float64) / sr
     sig = np.sin(2.0 * np.pi * 220.0 * t)
 
-    # Rejet des types invalides (bool/complex/tuple mal formé)
+    # Reject invalid types (bool/complex/malformed tuple)
     with pytest.raises(ValueError):
         compat.stft(sig, n_fft=True)  # type: ignore[arg-type]
     with pytest.raises(ValueError):
@@ -61,7 +61,7 @@ def test_compat_redteam_guards_and_latex_escaping(monkeypatch) -> None:
     with pytest.raises(ValueError):
         compat.measure_efficiency(lambda: None, audio_duration_s=1.0, nominal_tdp_watts=-5.0)
 
-    # Échappement LaTeX + TDP personnalisé + tracemalloc réel
+    # LaTeX escaping + custom TDP + real tracemalloc
     _, m = compat.measure_efficiency(lambda: [0] * 1000, audio_duration_s=1.0, nominal_tdp_watts=25.0)
     assert m.nominal_tdp_watts == 25.0
     assert m.peak_heap_mb >= 0.01
@@ -69,8 +69,8 @@ def test_compat_redteam_guards_and_latex_escaping(monkeypatch) -> None:
     assert r"a\_b\%c\$d\#e\&f\textbackslash{}g" in tex
     assert "25\\,W TDP" in tex
 
-    # Vérification que Shadow Diff émet bien RuntimeWarning hors tolérance
+    # Verify that Shadow Diff emits RuntimeWarning when out of tolerance
     fake_rep = compat.ShadowDiffReport("pyin", 5.0, 2.5, False, 1e-4)
     monkeypatch.setattr(compat, "_run_shadow_check_pyin", lambda *a, **kw: fake_rep)
-    with pytest.warns(RuntimeWarning, match="Shadow diff pyin hors tolérance"):
+    with pytest.warns(RuntimeWarning, match="Shadow diff pyin out of tolerance"):
         compat.pyin(sig, sr=sr, shadow_verify=True, shadow_atol=1e-4)

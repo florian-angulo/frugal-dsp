@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Primitives DSP Rust pures pour frugal-dsp :
-//! - `track_f0_cmndf_core` : suivi F0 CMNDF (YIN) par FFT exacte (`rustfft`), retrait DC
-//!   anti-overflow, invariance d'échelle, masquage NaN/Inf par trame, centrage de plateaux
-//!   et interpolation parabolique.
-//! - `smooth_f0_median_core` : M-estimateur en espace log2 anti-vibrato préservant les sauts.
-//! - `circular_local_maxima_prominence_core` : proéminence topologique exacte sur S^1.
+//! Pure Rust DSP primitives for frugal-dsp:
+//! - `track_f0_cmndf_core`: CMNDF (YIN) F0 tracking via exact FFT (`rustfft`), overflow-safe
+//!   DC removal, scale invariance, per-frame NaN/Inf masking, plateau centering,
+//!   and parabolic interpolation.
+//! - `smooth_f0_median_core`: anti-vibrato log2-space M-estimator preserving pitch jumps.
+//! - `circular_local_maxima_prominence_core`: exact topological prominence on S^1.
 
 use std::f64::consts::PI;
 
@@ -13,7 +13,7 @@ use rustfft::{num_complex::Complex, FftPlanner};
 pub const MAX_N_FFT: usize = 1 << 20; // 1_048_576
 pub const MAX_N_BINS: usize = 65_536;
 
-/// Lisse une courbe F0 voisée en espace log2 (cents) autour de la médiane locale.
+/// Smooths a voiced F0 contour in log2 space (cents) around the local median.
 pub fn smooth_f0_median_core(
     f0_hz: &[f64],
     voiced_mask: &[bool],
@@ -21,10 +21,10 @@ pub fn smooth_f0_median_core(
     max_jump_cents: f64,
 ) -> Result<Vec<f64>, String> {
     if f0_hz.len() != voiced_mask.len() {
-        return Err("f0_hz et voiced_mask doivent être des tableaux 1D de même longueur.".into());
+        return Err("f0_hz and voiced_mask must be 1D arrays of equal length.".into());
     }
     if !max_jump_cents.is_finite() || max_jump_cents <= 0.0 {
-        return Err("max_jump_cents doit être strictement positif et fini.".into());
+        return Err("max_jump_cents must be strictly positive and finite.".into());
     }
 
     let n = f0_hz.len();
@@ -103,7 +103,7 @@ pub fn smooth_f0_median_core(
     Ok(out)
 }
 
-/// Suivi F0 trame par trame via CMNDF (YIN) calculée par FFT exacte (`rustfft`).
+/// Frame-by-frame F0 tracking via CMNDF (YIN) computed with exact FFT (`rustfft`).
 pub fn track_f0_cmndf_core(
     signal: &[f64],
     sr: usize,
@@ -114,10 +114,10 @@ pub fn track_f0_cmndf_core(
     yin_threshold: f64,
 ) -> Result<(Vec<f64>, Vec<bool>), String> {
     if sr == 0 {
-        return Err("sr doit être strictement positif.".into());
+        return Err("sr must be strictly positive.".into());
     }
     if !(64..=MAX_N_FFT).contains(&frame_length) || hop_length == 0 {
-        return Err("frame_length dans [64, 1048576] et hop_length >= 1 requis.".into());
+        return Err("frame_length in [64, 1048576] and hop_length >= 1 required.".into());
     }
     let sr_f = sr as f64;
     let nyq_upper = (sr_f / 2.0) * (1.0 - 1e-9);
@@ -130,11 +130,11 @@ pub fn track_f0_cmndf_core(
         && fmax_hz < sr_f / 2.0)
     {
         return Err(
-            "Contraintes requises : 0 < fmin_hz < fmax_hz < sr / 2 et paramètres finis.".into(),
+            "Required constraints: 0 < fmin_hz < fmax_hz < sr / 2 and finite parameters.".into(),
         );
     }
     if !(yin_threshold > 0.0 && yin_threshold < 1.0) {
-        return Err("yin_threshold doit être dans (0, 1).".into());
+        return Err("yin_threshold must be in (0, 1).".into());
     }
 
     let w = frame_length / 2;
@@ -142,7 +142,7 @@ pub fn track_f0_cmndf_core(
     let min_periods_ceil = (sr_f / fmin_hz).ceil();
     if !min_periods_ceil.is_finite() || w_f <= min_periods_ceil + 2.0 {
         return Err(format!(
-            "frame_length={frame_length} trop court pour fmin_hz={fmin_hz} à sr={sr} Hz."
+            "frame_length={frame_length} is too short for fmin_hz={fmin_hz} at sr={sr} Hz."
         ));
     }
 
@@ -161,7 +161,7 @@ pub fn track_f0_cmndf_core(
         return Ok((f0s, voiced));
     }
 
-    // Passe 1 : masquage NaN/Inf par trame + pic global fini après retrait DC normalisé
+    // Pass 1: per-frame NaN/Inf masking + finite global peak after normalized DC removal
     let mut valid_frames = Vec::with_capacity(n_frames);
     let mut global_peak = 0.0_f64;
     let inv_n = 1.0 / (frame_length as f64);
@@ -198,7 +198,7 @@ pub fn track_f0_cmndf_core(
     let tol_low = fmin_hz * 0.995;
     let tol_high = (fmax_hz * 1.005).min(nyq_upper);
 
-    // Plan FFT réutilisé + buffers scratch pré-alloués hors boucle (zéro allocation par trame)
+    // Reused FFT plan + scratch buffers pre-allocated outside the loop (zero per-frame allocation)
     let fft_len = frame_length.next_power_of_two();
     let inv_fft_len = 1.0 / (fft_len as f64);
     let mut planner = FftPlanner::<f64>::new();
@@ -217,7 +217,7 @@ pub fn track_f0_cmndf_core(
     ];
     let mut cmndf = vec![1.0_f64; tau_eval_max + 1];
 
-    // Passe 2 : CMNDF FFT sur les trames finies
+    // Pass 2: FFT-based CMNDF on finite frames
     for &idx in &valid_frames {
         let start = idx * hop_length;
         let frame = &signal[start..start + frame_length];
@@ -264,7 +264,7 @@ pub fn track_f0_cmndf_core(
             continue;
         }
 
-        // Préparation des buffers FFT
+        // Prepare FFT buffers
         for j in 0..frame_length {
             buf_full[j] = Complex::new(f_norm[j], 0.0);
         }
@@ -286,7 +286,7 @@ pub fn track_f0_cmndf_core(
         }
         fft_inv.process_with_scratch(&mut buf_full, &mut scratch);
 
-        // Calcul de diff et CMNDF
+        // Compute difference function and CMNDF
         let energy_x = csum[w];
         let cum_floor = 1e-12 * energy_x.max(1e-30);
         cmndf[0] = 1.0;
@@ -303,8 +303,8 @@ pub fn track_f0_cmndf_core(
             }
         }
 
-        // Recherche du premier minimum local sous yin_threshold dans [tau_min, tau_max]
-        // avec gestion exacte des plateaux YIN et interpolation parabolique
+        // Find first local minimum below yin_threshold in [tau_min, tau_max]
+        // with exact YIN plateau handling and parabolic interpolation
         let mut t = tau_min;
         let mut found_tau = -1.0_f64;
         while t <= tau_max {
@@ -363,11 +363,11 @@ pub fn track_f0_cmndf_core(
     Ok((f0s, voiced))
 }
 
-/// Tuple représentant un maximum local circulaire :
+/// Tuple representing a circular local maximum:
 /// `(center_idx, rep_start, rep_end, height, prominence)`.
 pub type CircularPeak = (f64, usize, usize, f64, f64);
 
-/// Différence finie saturée dans `[0, f64::MAX]` pour éviter `+inf` sur `[1e308, -1e308]`.
+/// Saturated finite difference in `[0, f64::MAX]` to avoid `+inf` on `[1e308, -1e308]`.
 #[inline]
 fn finite_prom(hi: f64, lo: f64) -> f64 {
     let d = hi - lo;
@@ -378,8 +378,8 @@ fn finite_prom(hi: f64, lo: f64) -> f64 {
     }
 }
 
-/// Détecte les maxima locaux circulaires sur S^1 (avec centrage des plateaux)
-/// et calcule leur proéminence topologique exacte en temps O(N) par pile monotone.
+/// Detects circular local maxima on S^1 (with plateau centering)
+/// and computes their exact topological prominence in O(N) time using a monotonic stack.
 pub fn circular_local_maxima_prominence_core(y: &[f64]) -> Result<Vec<CircularPeak>, String> {
     let n = y.len();
     if n < 3 {
@@ -390,7 +390,7 @@ pub fn circular_local_maxima_prominence_core(y: &[f64]) -> Result<Vec<CircularPe
     let mut global_max = f64::NEG_INFINITY;
     for &v in y {
         if !v.is_finite() {
-            return Err("density ne doit contenir que des valeurs finies.".into());
+            return Err("density must contain only finite values.".into());
         }
         if v < global_min {
             global_min = v;
@@ -405,7 +405,7 @@ pub fn circular_local_maxima_prominence_core(y: &[f64]) -> Result<Vec<CircularPe
         return Ok(Vec::new());
     }
 
-    // Point de transition pour dérouler S^1 sans couper de plateau
+    // Transition point to unwrap S^1 without splitting a plateau
     let mut start_rot = 0_usize;
     for i in 0..n {
         let prev = if i == 0 { n - 1 } else { i - 1 };
@@ -419,7 +419,7 @@ pub fn circular_local_maxima_prominence_core(y: &[f64]) -> Result<Vec<CircularPe
     yr.extend_from_slice(&y[start_rot..]);
     yr.extend_from_slice(&y[..start_rot]);
 
-    // Segments contigus de valeurs égales
+    // Contiguous runs of equal values
     let mut runs: Vec<(usize, usize)> = Vec::new();
     let mut run_start = 0_usize;
     for i in 1..n {
@@ -435,7 +435,7 @@ pub fn circular_local_maxima_prominence_core(y: &[f64]) -> Result<Vec<CircularPe
         return Ok(Vec::new());
     }
 
-    // Dérouler les segments à partir d'un maximum global pour réduire S^1 à 1D sans bord
+    // Unwrap runs starting from a global maximum to reduce S^1 to borderless 1D
     let mut r_max = 0_usize;
     for (idx, &(a, _)) in runs.iter().enumerate() {
         if yr[a] == global_max {
@@ -451,7 +451,7 @@ pub fn circular_local_maxima_prominence_core(y: &[f64]) -> Result<Vec<CircularPe
     }
     u_heights.push(global_max);
 
-    // Passe gauche O(R) : min sur l'arc depuis le plus proche segment strictement supérieur à gauche
+    // Left pass O(R): minimum along the arc from the nearest strictly higher run on the left
     let mut left_min = vec![global_min; r_len];
     let mut stack: Vec<(f64, f64)> = Vec::with_capacity(r_len);
     for k in 0..r_len {
@@ -471,7 +471,7 @@ pub fn circular_local_maxima_prominence_core(y: &[f64]) -> Result<Vec<CircularPe
         stack.push((h, acc_min));
     }
 
-    // Passe droite O(R) : min sur l'arc vers le plus proche segment strictement supérieur à droite
+    // Right pass O(R): minimum along the arc to the nearest strictly higher run on the right
     let mut right_min = vec![global_min; r_len];
     stack.clear();
     for k in (0..=r_len).rev() {
@@ -493,7 +493,7 @@ pub fn circular_local_maxima_prominence_core(y: &[f64]) -> Result<Vec<CircularPe
         stack.push((h, acc_min));
     }
 
-    // Stockage par indice de run d'origine pour préserver strictement l'ordre de sortie
+    // Store by original run index to strictly preserve output order
     let mut prom_by_run: Vec<Option<f64>> = vec![None; r_len];
     for k in 0..r_len {
         let orig_r = (r_max + k) % r_len;
@@ -525,9 +525,9 @@ pub fn circular_local_maxima_prominence_core(y: &[f64]) -> Result<Vec<CircularPe
     Ok(results)
 }
 
-/// Calcule les comptes HPCP harmoniques (`counts` sur `n_bins` et `active_frame_count`)
-/// par STFT haute résolution (`rustfft`), filtrage par platitude spectrale, pics locaux
-/// raffinés paraboliquement en log-amplitude et splatting linéaire circulaire.
+/// Computes harmonic HPCP counts (`counts` over `n_bins` and `active_frame_count`)
+/// via high-resolution STFT (`rustfft`), spectral flatness filtering, parabolically
+/// refined log-amplitude local peaks, and circular linear splatting.
 #[allow(clippy::too_many_arguments)]
 pub fn compute_hpcp_counts_core(
     signal: &[f64],
@@ -547,7 +547,7 @@ pub fn compute_hpcp_counts_core(
         || hop_length == 0
         || !(3..=MAX_N_BINS).contains(&n_bins)
     {
-        return Err("Paramètres HPCP invalides (sr, n_fft, hop_length, n_bins).".into());
+        return Err("Invalid HPCP parameters (sr, n_fft, hop_length, n_bins).".into());
     }
     let sr_f = sr as f64;
     let nyq_upper = (sr_f / 2.0) * (1.0 - 1e-9);
@@ -566,16 +566,16 @@ pub fn compute_hpcp_counts_core(
         && fmin_hz < clamp_hi
         && fmax_hz < sr_f / 2.0)
     {
-        return Err("Paramètres flottants HPCP hors bornes ou non finis.".into());
+        return Err("HPCP floating-point parameters out of range or non-finite.".into());
     }
     if !(1..=32).contains(&n_harmonics) {
-        return Err("n_harmonics doit être compris entre 1 et 32.".into());
+        return Err("n_harmonics must be between 1 and 32.".into());
     }
 
     let mut counts = Vec::new();
     counts
         .try_reserve_exact(n_bins)
-        .map_err(|_| "Allocation mémoire refusée pour counts HPCP.".to_string())?;
+        .map_err(|_| "Memory allocation denied for HPCP counts.".to_string())?;
     counts.resize(n_bins, 0.0_f64);
     if signal.len() < n_fft {
         return Ok((counts, 0));
@@ -585,7 +585,7 @@ pub fn compute_hpcp_counts_core(
     let inv_n = 1.0 / (n_fft as f64);
     let tiny_floor = f64::MIN_POSITIVE;
 
-    // Passe 1 : masquage NaN/Inf par trame et pic centré global via raw_scale local
+    // Pass 1: per-frame NaN/Inf masking and global centered peak via local raw_scale
     let mut valid_frames = Vec::with_capacity(n_frames);
     let mut global_centered_peak = 0.0_f64;
     for idx in 0..n_frames {
@@ -643,7 +643,7 @@ pub fn compute_hpcp_counts_core(
         return Ok((counts, 0));
     }
 
-    // Fenêtre de Hann (identique à np.hanning(n_fft))
+    // Hann window (identical to np.hanning(n_fft))
     let denom_win = (n_fft - 1) as f64;
     let window: Vec<f64> = (0..n_fft)
         .map(|i| 0.5 - 0.5 * (2.0 * PI * (i as f64) / denom_win).cos())
@@ -700,11 +700,11 @@ pub fn compute_hpcp_counts_core(
         fft_fwd.process_with_scratch(&mut fft_buf, &mut scratch);
 
         for (k, slot) in mag.iter_mut().enumerate().take(k_max + 2).skip(k_min - 1) {
-            // norm_v est borné dans [-1, 1] : norm_sqr <= n_fft^2 <= 2^40 (sans débordement) et vectorisable
+            // norm_v is bounded in [-1, 1]: norm_sqr <= n_fft^2 <= 2^40 (overflow-free) and vectorizable
             *slot = fft_buf[k].norm_sqr().sqrt();
         }
 
-        // Platitude spectrale (entropie de Wiener) + maximum de bande
+        // Spectral flatness (Wiener entropy) + band maximum
         let mut sum_power = 0.0_f64;
         let mut sum_log_power = 0.0_f64;
         let mut frame_max = 0.0_f64;
@@ -779,8 +779,8 @@ pub fn compute_hpcp_counts_core(
     Ok((counts, active_frame_count))
 }
 
-/// Calcule une STFT complexe unilatérale fenêtrée Hann (`n_frames x (n_fft/2 + 1)`)
-/// en Rust pur (`rustfft`), zéro allocation par trame.
+/// Computes a one-sided Hann-windowed complex STFT (`n_frames x (n_fft/2 + 1)`)
+/// in pure Rust (`rustfft`), with zero per-frame allocation.
 pub fn stft_hann_rfft_core(
     signal: &[f64],
     n_fft: usize,
@@ -789,12 +789,12 @@ pub fn stft_hann_rfft_core(
 ) -> Result<(Vec<Complex<f64>>, usize, usize), String> {
     if !(2..=MAX_N_FFT).contains(&n_fft) || hop_length == 0 || win_length == 0 || win_length > n_fft {
         return Err(
-            "Paramètres STFT invalides (2 <= n_fft <= 1048576, hop >= 1, 1 <= win_length <= n_fft)."
+            "Invalid STFT parameters (2 <= n_fft <= 1048576, hop >= 1, 1 <= win_length <= n_fft)."
                 .into(),
         );
     }
     if !signal.iter().all(|v| v.is_finite()) {
-        return Err("signal ne doit contenir que des valeurs finies.".into());
+        return Err("signal must contain only finite values.".into());
     }
     let n_bins = n_fft / 2 + 1;
     if signal.len() < win_length {
@@ -803,11 +803,11 @@ pub fn stft_hann_rfft_core(
     let n_frames = 1 + (signal.len() - win_length) / hop_length;
     let total_elems = n_frames
         .checked_mul(n_bins)
-        .ok_or_else(|| "Débordement taille STFT.".to_string())?;
+        .ok_or_else(|| "STFT size overflow.".to_string())?;
 
     let mut out = Vec::new();
     out.try_reserve_exact(total_elems)
-        .map_err(|_| "Allocation mémoire refusée pour la STFT.".to_string())?;
+        .map_err(|_| "Memory allocation denied for STFT.".to_string())?;
 
     let window: Vec<f64> = if win_length == 1 {
         vec![1.0]
@@ -865,7 +865,7 @@ mod tests {
     fn test_track_f0_pure_sine() {
         let sr = 22050_usize;
         let freq = 440.0_f64;
-        let n = sr; // 1 seconde
+        let n = sr; // 1 second
         let sig: Vec<f64> = (0..n)
             .map(|i| (2.0 * PI * freq * (i as f64) / (sr as f64)).sin())
             .collect();
@@ -878,7 +878,7 @@ mod tests {
             .collect();
         assert!(voiced_f0s.len() > f0s.len() / 2);
         for f in voiced_f0s {
-            assert!((f - freq).abs() < 1.0, "f0={f} trop loin de {freq}");
+            assert!((f - freq).abs() < 1.0, "f0={f} too far from {freq}");
         }
     }
 
@@ -894,7 +894,7 @@ mod tests {
             sig[0] = f64::NAN;
             let (f0s, voiced) =
                 track_f0_cmndf_core(&sig, sr, 1024, 512, 80.0, 1200.0, 0.15).unwrap();
-            assert!(!voiced[0], "La trame avec NaN doit être masquée");
+            assert!(!voiced[0], "Frame containing NaN must be masked");
             assert!(voiced.iter().skip(2).any(|&v| v));
             for (&f, &v) in f0s.iter().zip(voiced.iter()).skip(2) {
                 if v {
@@ -909,12 +909,12 @@ mod tests {
         let y = [1.0, 5.0, 5.0, 2.0, 0.0, 3.0, 2.0, 1.0];
         let res = circular_local_maxima_prominence_core(&y).unwrap();
         assert_eq!(res.len(), 2);
-        // Premier pic : plateau [1, 2], centre 1.5, hauteur 5.0, proéminence 5.0 - 0.0 = 5.0
+        // First peak: plateau [1, 2], center 1.5, height 5.0, prominence 5.0 - 0.0 = 5.0
         assert!((res[0].0 - 1.5).abs() < 1e-12);
         assert_eq!(res[0].1, 1);
         assert_eq!(res[0].2, 2);
         assert!((res[0].4 - 5.0).abs() < 1e-12);
-        // Second pic : bin 5, hauteur 3.0, proéminence 3.0 - max(0.0, 1.0) = 2.0
+        // Second peak: bin 5, height 3.0, prominence 3.0 - max(0.0, 1.0) = 2.0
         assert!((res[1].0 - 5.0).abs() < 1e-12);
         assert!((res[1].4 - 2.0).abs() < 1e-12);
     }
@@ -937,14 +937,14 @@ mod tests {
 
     #[test]
     fn test_redteam_dsp_guards_and_on_prominence() {
-        // 1. MAX_N_FFT rejeté sur STFT, YIN, HPCP
+        // 1. MAX_N_FFT rejected on STFT, YIN, HPCP
         assert!(stft_hann_rfft_core(&[0.0; 10], 1 << 60, 512, 1024).is_err());
         assert!(track_f0_cmndf_core(&[0.0; 10], 22050, MAX_N_FFT + 1, 512, 65.0, 1200.0, 0.15).is_err());
         assert!(compute_hpcp_counts_core(
             &[0.0; 10], 22050, 220.0, MAX_N_FFT + 1, 512, 80.0, 2400.0, 5.0, 240, 4, 0.55
         ).is_err());
 
-        // 2. fmin proche de Nyquist ne panique pas dans clamp()
+        // 2. fmin near Nyquist does not panic in clamp()
         let sig = vec![0.1; 4096];
         let nyq = 11025.0_f64;
         assert!(track_f0_cmndf_core(
@@ -958,7 +958,7 @@ mod tests {
         )
         .is_err());
 
-        // 3. Prominence O(N) : échelles extrêmes finies + rapidité sur N=24_000
+        // 3. O(N) prominence: finite extreme scales + speed on N=24_000
         let ext = [1e308, -1e308, 0.0];
         let p_ext = circular_local_maxima_prominence_core(&ext).unwrap();
         assert_eq!(p_ext.len(), 1);
@@ -975,6 +975,6 @@ mod tests {
         let t0 = std::time::Instant::now();
         let p_big = circular_local_maxima_prominence_core(&big).unwrap();
         assert_eq!(p_big.len(), 12_000);
-        assert!(t0.elapsed().as_millis() < 200, "prominence O(N) trop lente");
+        assert!(t0.elapsed().as_millis() < 200, "O(N) prominence too slow");
     }
 }

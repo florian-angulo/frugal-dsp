@@ -273,7 +273,7 @@ THEMES: dict[str, dict[str, object]] = {
         "f0": "#eb6f92",
         "halo": "#191724",
         "hair": "#26233a",
-        "label": "Rosé Pine · twilight pine, foam, iris & love f0",
+        "label": "Rose Pine · twilight pine, foam, iris & love f0",
     },
     "catppuccin": {
         "lut": _build_lut(np.array([[0.0, 30, 30, 46], [0.28, 69, 71, 90], [0.55, 137, 180, 250], [0.80, 203, 166, 247], [1.0, 245, 224, 220]], dtype=float)),
@@ -1773,7 +1773,7 @@ def copperplate_engraving_svg(
         f'<rect x="18" y="14" width="{width - 36}" height="{height - 28}" fill="none" stroke="#3b2f22" stroke-width="0.5"/>'
         f'<text x="{width / 2:.1f}" y="33" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="13.5" font-weight="700" letter-spacing="0.8" fill="#231c14">{st}</text>'
         + "".join(strokes)
-        + f'<text x="{width / 2:.1f}" y="{height - 16}" text-anchor="middle" font-family="Georgia,Palatino,serif" font-style="italic" font-size="9" fill="#4f4030">Fig. IV — Planche gravée au burin · échelle logarithmique</text>'
+        + f'<text x="{width / 2:.1f}" y="{height - 16}" text-anchor="middle" font-family="Georgia,Palatino,serif" font-style="italic" font-size="9" fill="#4f4030">Fig. IV — Copperplate engraving · logarithmic scale</text>'
         + "</svg>"
     )
 

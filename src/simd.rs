@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Primitives SIMD portables 100 % safe (`0 unsafe`) basées sur `wide::f64x4`.
+//! 100% safe portable SIMD primitives (`0 unsafe`) based on `wide::f64x4`.
 
 #![allow(unknown_lints, clippy::chunks_exact_to_as_chunks, clippy::eq_op)]
 use wide::{CmpEq, CmpGt, f64x4};
 
-/// Vérifie la finitude de tous les éléments et retourne `(all_finite, max_abs)`.
+/// Checks that all elements are finite and returns `(all_finite, max_abs)`.
 #[inline]
 pub fn all_finite_max_abs(slice: &[f64]) -> (bool, f64) {
     let mut chunks = slice.chunks_exact(4);
@@ -37,7 +37,7 @@ pub fn all_finite_max_abs(slice: &[f64]) -> (bool, f64) {
     (true, max_abs)
 }
 
-/// Retourne `max(|v|)` sur une tranche supposée finie.
+/// Returns `max(|v|)` over a slice assumed to be finite.
 #[inline]
 pub fn max_abs_f64(slice: &[f64]) -> f64 {
     let mut chunks = slice.chunks_exact(4);
@@ -57,7 +57,7 @@ pub fn max_abs_f64(slice: &[f64]) -> f64 {
     m
 }
 
-/// Calcule `sum(v * inv_scale)` en `f64x4`.
+/// Computes `sum(v * inv_scale)` using `f64x4`.
 #[inline]
 pub fn sum_scaled_f64(slice: &[f64], inv_scale: f64) -> f64 {
     let mut chunks = slice.chunks_exact(4);
@@ -74,7 +74,7 @@ pub fn sum_scaled_f64(slice: &[f64], inv_scale: f64) -> f64 {
     sum
 }
 
-/// Calcule `max(|v * inv_scale - mean_s|)` en `f64x4`.
+/// Computes `max(|v * inv_scale - mean_s|)` using `f64x4`.
 #[inline]
 pub fn peak_centered_f64(slice: &[f64], inv_scale: f64, mean_s: f64) -> f64 {
     let mut chunks = slice.chunks_exact(4);
@@ -96,7 +96,7 @@ pub fn peak_centered_f64(slice: &[f64], inv_scale: f64, mean_s: f64) -> f64 {
     peak
 }
 
-/// Accumulation Mel : `dst[t] += w * src[t]` pour `src[t]` fini et `> 0.0`.
+/// Mel accumulation: `dst[t] += w * src[t]` for finite `src[t] > 0.0`.
 #[inline]
 pub fn mel_accum_row_f64(dst: &mut [f64], src: &[f64], w: f64) {
     let vw = f64x4::splat(w);
@@ -105,7 +105,7 @@ pub fn mel_accum_row_f64(dst: &mut [f64], src: &[f64], w: f64) {
 
     for (d, s) in (&mut dst_chunks).zip(&mut src_chunks) {
         let vs = f64x4::new([s[0], s[1], s[2], s[3]]);
-        // Masque : fini (vs - vs == 0) et > 0
+        // Mask: finite (vs - vs == 0) and > 0
         let valid = vs.cmp_gt(f64x4::ZERO) & (vs - vs).cmp_eq(f64x4::ZERO);
         let masked = valid.blend(vs, f64x4::ZERO);
         let vd = f64x4::new([d[0], d[1], d[2], d[3]]) + vw * masked;
@@ -124,7 +124,7 @@ pub fn mel_accum_row_f64(dst: &mut [f64], src: &[f64], w: f64) {
     }
 }
 
-/// Produit scalaire `sum(a[i] * b[i])` en `f64x4`.
+/// Dot product `sum(a[i] * b[i])` using `f64x4`.
 #[inline]
 pub fn dot_f64(a: &[f64], b: &[f64]) -> f64 {
     let mut a_chunks = a.chunks_exact(4);
@@ -142,8 +142,8 @@ pub fn dot_f64(a: &[f64], b: &[f64]) -> f64 {
     sum
 }
 
-/// Fusion Wiener HPSS sur une ligne : `h_row[b] = h^p / (h^p + p_val^p)`.
-/// Spécialisation SIMD `f64x4` pour `power == 2.0` et `power == 1.0`.
+/// In-place HPSS Wiener mask row fusion: `h_row[b] = h^p / (h^p + p_val^p)`.
+/// `f64x4` SIMD specialization for `power == 2.0`.
 #[inline]
 pub fn wiener_mask_row_f64(h_row: &mut [f64], p_row: &[f64], power: f64) {
     if (power - 2.0).abs() <= 1e-12 {
