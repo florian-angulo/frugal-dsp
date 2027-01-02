@@ -70,3 +70,4 @@ def test_seven_specialized_analytical_viz_helpers() -> None:
         )
     )
     _assert_valid_svg(viz.trim_bounds_svg(sig, sr, 400, 1200))
+    _assert_valid_svg(viz.frugal_signature_svg(sig, S_h, np.ones(240), sr=sr, hop_length=256, f0_hz=np.full(24, 440.0)))
