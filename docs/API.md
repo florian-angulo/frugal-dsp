@@ -243,7 +243,9 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
 
 ## 12. Optional Editorial SVG Visualization (`python/viz.py`, zero `matplotlib`)
 
-12 standalone, WCAG 2.2 AA/AAA, CVD-safe SVG generators using only NumPy + stdlib (reproducible via `scripts/generate_viz_gallery.py`):
+**29 standalone, WCAG 2.2 AA/AAA, CVD-safe SVG generators** (**15 orthogonal visual themes** + **16 signature, vintage & experimental prints**) using only NumPy + stdlib (reproducible via `scripts/generate_viz_gallery.py` and browsable interactively in [`docs/viz_showcase.html`](viz_showcase.html)). Default theme: `"phosphor"`.
+
+### Core Analytical Plots (12)
 
 - **`waveshow_svg(y, sr)`** — `O(width)` min/max envelope waveform.
   ![waveshow_svg](../assets/viz/waveshow.svg)
@@ -269,6 +271,17 @@ One-pass L1d fused spectral envelope & artifact analyzer (zero materialized 2D S
   ![spectral_descriptors_panel_svg](../assets/viz/spectral_descriptors_panel.svg)
 - **`trim_bounds_svg(y, sr, start_idx, end_idx)`** — Waveform with shaded trimmed silence regions and start/end markers.
   ![trim_bounds_svg](../assets/viz/trim_bounds.svg)
+
+### Signature, Vintage & Experimental Prints (17)
+
+- **`frugal_signature_svg(...)`** — Flagship 4-panel acoustic portrait (waveform, log-frequency spectrogram, segmented `f0`, continuous `S¹` compass).
+- **`ridgeline_svg(...)`** — Joy-Division / stacked spectral waterfall ridgeline.
+- **`hpss_risograph_svg(...)`** — Two-ink Risograph duotone overprint for Harmonic vs. Percussive separation.
+- **`graphic_score_xenakis_svg(...)`** — Iannis Xenakis / UPIC-inspired vector graphic score from `f0` & spectral envelopes.
+- **`copperplate_engraving_svg(...)`** — 19th-century intaglio copperplate cross-hatching spectrogram.
+- **`teletype_strip_svg(...)`** — Perforated ASCII/teletype paper-tape spectral printout.
+- **`lissajous_scope_svg(...)`** — Analog X–Y phosphor oscilloscope Lissajous phase portrait.
+- Plus 10 additional experimental prints (woodblock, seismograph, punch-card, brass astrolabe, blueprint, thermal, etc.) and **15 orthogonal themes** (`phosphor`, `mineral`, `cyanotype`, `bauhaus`, `ukiyoe`, `braun`, `swiss`, `botanical`, `neon_noir`, `risograph`, `blueprint`, `sepia`, `amber_crt`, `nordic`, `inkwash`) — all inspectable in [`docs/viz_showcase.html`](viz_showcase.html).
 
 ---
 
