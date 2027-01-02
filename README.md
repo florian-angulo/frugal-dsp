@@ -8,6 +8,8 @@
 
 # frugal-dsp
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25890293.svg)](https://doi.org/10.5281/zenodo.25890293)
+
 **A safe Rust micro-kernel (`0 unsafe`) with a pure-NumPy dual oracle for frugal Music Information Retrieval and bioacoustics.**
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-004488.svg)](LICENSE)
