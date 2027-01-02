@@ -77,6 +77,22 @@ def main() -> None:
         "</section>"
     )
 
+    # Extra tab: Vintage & Unclassifiable (Piano Roll 1905, Seismograph 1890, Halftone 1930, Chladni 1787)
+    buttons.append('<button type="button" class="tab" data-tab="vintage" aria-pressed="false">vintage &amp; unclassifiable</button>')
+    proll = viz.piano_roll_engraving_svg(S_db, sr=sr)
+    seismo = viz.seismograph_drum_svg(sig)
+    halftone = viz.halftone_woodcut_svg(S_db, sr=sr)
+    chladni = viz.cymatics_mandala_svg(hpcp)
+    panels.append(
+        '<section class="panel" id="panel-vintage" hidden>'
+        '<div class="meta-bar"><strong>Vintage &amp; Unclassifiable Acoustic Prints</strong> · 1905 Player-Piano Roll · 1890 Marey Kymograph · 1930 Halftone Woodcut · 1787 Chladni Plate</div>'
+        f'<div class="hero-svg">{proll}</div>'
+        f'<div class="hero-svg" style="margin-top:14px">{seismo}</div>'
+        f'<div class="hero-svg" style="margin-top:14px">{halftone}</div>'
+        f'<div class="pair"><div class="box">{chladni}</div></div>'
+        "</section>"
+    )
+
     page = f"""<!doctype html>
 <html lang="en">
 <head>
