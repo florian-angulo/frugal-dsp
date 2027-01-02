@@ -112,6 +112,16 @@ frugal-dsp/
 
 ---
 
+## Open Directions & Companion Repositories
+
+Three companion open-source repositories extend the research directions introduced in `frugal-dsp`:
+
+- **[`polyphonic-s1-f0`](https://github.com/florian-angulo/polyphonic-s1-f0)** — Frugal polyphonic multi-$F_0$ tracking on the continuous pitch-class circle $S^1$ via Iterative Harmonic Comb Cancellation (safe Rust + PyO3 + NumPy oracle).
+- **[`mir-energy-card`](https://github.com/florian-angulo/mir-energy-card)** — Standardized, zero-dependency JSON Schema (v1.0.0) and CLI for reproducible energy, memory (`tracemalloc`), and operational carbon ($\text{gCO}_2\text{e}$) reporting in Audio & MIR.
+- **[`hil-solar-pcen`](https://github.com/florian-angulo/hil-solar-pcen)** — Deterministic `#![no_std]`, `#![forbid(unsafe_code)]` Q16.16 fixed-point PCEN with ping-pong FeRAM checkpointing (CRC-32) and a 24-hour Hardware-in-the-Loop solar supercapacitor simulator.
+
+---
+
 ## Citation
 
 If you use `frugal-dsp` in your research, please cite the accompanying preprint ([`paper/paper.pdf`](paper/paper.pdf)):
