@@ -180,6 +180,7 @@ def specshow_svg(
     sr: int = 16000,
     hop_length: int = 256,
     log_freq: bool = True,
+    show_y_ticks: bool = True,
     fmin: float = 55.0,
     fmax: float | None = None,
     width: int = 860,
@@ -214,7 +215,7 @@ def specshow_svg(
 
     # Frequency ticks
     y_ticks = ""
-    if log_freq:
+    if show_y_ticks and log_freq:
         cand = [60, 125, 250, 500, 1000, 2000, 4000, 8000]
         log_lo, log_hi = np.log2(f_lo), np.log2(f_hi)
         for fq in cand:
@@ -227,7 +228,7 @@ def specshow_svg(
                     f'<line x1="{pad_l}" y1="{yy:.1f}" x2="{pad_l + plot_w}" y2="{yy:.1f}" stroke="#ffffff" stroke-opacity="0.14" stroke-width="0.7" stroke-dasharray="2 3"/>'
                     f'<text x="{pad_l - 7}" y="{yy + 3:.1f}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="{_MUTED}">{lbl} Hz</text>'
                 )
-    else:
+    elif show_y_ticks:
         for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
             yy = pad_t + plot_h * (1.0 - frac)
             fq = nyq * frac
@@ -264,8 +265,8 @@ def specshow_svg(
 def hpcp_polar_svg(
     hpcp: np.ndarray,
     *,
-    size: int = 320,
-    title: str = "Continuous S¹ Pitch-Class Profile",
+    size: int = 380,
+    title: str = "Continuous S¹ HPCP (5-cent)",
 ) -> str:
     """Render a continuous S¹ pitch-class profile with subtle radial grid and 12-pitch compass labels."""
     vals = np.asarray(hpcp, dtype=np.float64).ravel()
@@ -586,7 +587,7 @@ def cqt_pitch_svg(
     title: str = "Constant-Q Spectrogram (Log-Frequency)",
 ) -> str:
     """Render a smooth CQT spectrogram with labeled octave reference grid lines."""
-    base = specshow_svg(C_db, sr=sr, hop_length=hop_length, log_freq=False, width=width, height=height, title=title)
+    base = specshow_svg(C_db, sr=sr, hop_length=hop_length, log_freq=False, show_y_ticks=False, width=width, height=height, title=title)
     mat = np.asarray(C_db, dtype=np.float64)
     if mat.ndim != 2 or mat.size == 0 or bins_per_octave <= 0 or not base.endswith("</svg>"):
         return base
@@ -599,11 +600,12 @@ def cqt_pitch_svg(
         freq = fmin * (2.0 ** (b / float(bins_per_octave)))
         y = pad_t + plot_h - (b / max(1, n_bins - 1)) * plot_h
         guides.append(
+            f'<line x1="{pad_l - 4}" y1="{y:.1f}" x2="{pad_l}" y2="{y:.1f}" stroke="{_SPINE}" stroke-width="0.8"/>'
             f'<line x1="{pad_l}" y1="{y:.1f}" x2="{pad_l + plot_w}" y2="{y:.1f}" '
-            f'stroke="#ffffff" stroke-opacity="0.45" stroke-width="0.9" stroke-dasharray="3 3"/>'
+            f'stroke="#ffffff" stroke-opacity="0.35" stroke-width="0.8" stroke-dasharray="3 3"/>'
         )
         guides.append(
-            f'<text x="{pad_l + 6}" y="{y - 3:.1f}" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#faf8f4">{freq:.0f} Hz</text>'
+            f'<text x="{pad_l - 7}" y="{y + 3:.1f}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="{_MUTED}">{freq:.0f} Hz</text>'
         )
     return base[:-6] + "".join(guides) + "</svg>"
 
