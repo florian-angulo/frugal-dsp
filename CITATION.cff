@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software or its companion papers, please cite it as below."
+title: "frugal-dsp: Zero-Unsafe Rust DSP Primitives and Accessible SVG Visualizations for Frugal Audio & MIR"
+version: "0.1.1"
+date-released: "2027-01-02"
+authors:
+  - family-names: "Angulo"
+    given-names: "Florian"
+repository-code: "https://github.com/florian-angulo/frugal-dsp"
+license: "AGPL-3.0-or-later"
+keywords:
+  - "digital signal processing"
+  - "music information retrieval"
+  - "rust"
+  - "frugal ai"
+  - "green ai"
+  - "audio"
