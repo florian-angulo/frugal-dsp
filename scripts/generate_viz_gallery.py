@@ -142,8 +142,10 @@ def main() -> None:
 
     files = {
         "frugal_signature.svg": viz.frugal_signature_svg(
-            sig, S_db, hpcp, sr=sr, hop_length=hop, f0_hz=f0_frames, voiced=voiced_frames, beats=beat_frames
+            sig, S_db, hpcp, sr=sr, hop_length=hop, f0_hz=f0_frames, voiced=voiced_frames, beats=beat_frames, theme="phosphor"
         ),
+        "ridgeline.svg": viz.ridgeline_svg(S_db, sr=sr),
+        "hpss_risograph.svg": viz.hpss_risograph_svg(S_h_db, S_p_db, sr=sr),
         "waveshow.svg": viz.waveshow_svg(sig, sr, title="FM/Analog Synth Phrase — Waveform Envelope"),
         "specshow.svg": viz.specshow_svg(S_db, sr=sr, hop_length=hop, title="Log-Frequency Spectrogram (Real rFFT STFT, Inferno)"),
         "hpcp_polar.svg": viz.hpcp_polar_svg(hpcp, title="Continuous S¹ HPCP (5-cent)"),
