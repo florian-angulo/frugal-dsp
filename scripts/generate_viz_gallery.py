@@ -143,7 +143,7 @@ def main() -> None:
     files = {
         "waveshow.svg": viz.waveshow_svg(sig, sr, title="FM/Analog Synth Phrase — Waveform Envelope"),
         "specshow.svg": viz.specshow_svg(S_db, sr=sr, hop_length=hop, title="Log-Frequency Spectrogram (Real rFFT STFT, Inferno)"),
-        "hpcp_polar.svg": viz.hpcp_polar_svg(hpcp, title="Continuous S¹ Pitch-Class Profile (5-cent HPCP)"),
+        "hpcp_polar.svg": viz.hpcp_polar_svg(hpcp, title="Continuous S¹ HPCP (5-cent)"),
         "curve.svg": viz.curve_svg(np.where(voiced_frames, f0_frames, np.nan), markers=beat_frames, title="pYIN-Lite Pitch Contour (f0) with Beat Markers", unit=" Hz"),
         "spec_f0_overlay.svg": viz.spec_f0_overlay_svg(
             S_db, sr, n_fft, hop_length=hop, f0_hz=f0_frames, voiced=voiced_frames, markers=beat_frames,
