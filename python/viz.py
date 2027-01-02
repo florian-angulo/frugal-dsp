@@ -143,6 +143,66 @@ THEMES: dict[str, dict[str, object]] = {
         "hair": "#1e3a5f",
         "label": "cyanotype blueprint · prussian blue · amber f0",
     },
+    "amber_crt": {
+        "lut": _build_lut(np.array([[0.0, 18, 14, 10], [0.3, 74, 38, 10], [0.65, 217, 119, 6], [0.9, 253, 211, 77], [1.0, 255, 251, 235]], dtype=float)),
+        "paper": "#120e0a",
+        "surface": "#1c150f",
+        "ink": "#fef3c7",
+        "muted": "#fbbf24",
+        "accent": "#f59e0b",
+        "f0": "#38bdf8",
+        "halo": "#120e0a",
+        "hair": "#36271a",
+        "label": "vintage amber CRT · analog tape console · cyan f0",
+    },
+    "botanical": {
+        "lut": _build_lut(np.array([[0.0, 244, 245, 239], [0.3, 187, 214, 184], [0.6, 56, 128, 79], [0.85, 20, 83, 45], [1.0, 180, 83, 9]], dtype=float)),
+        "paper": "#f4f5ef",
+        "surface": "#fbfcf8",
+        "ink": "#14261a",
+        "muted": "#4b6352",
+        "accent": "#15803d",
+        "f0": "#be123c",
+        "halo": "#f4f5ef",
+        "hair": "#cfd9cc",
+        "label": "botanical field plate · bioacoustics · crimson f0",
+    },
+    "noir_silver": {
+        "lut": _build_lut(np.array([[0.0, 255, 255, 255], [0.35, 196, 196, 200], [0.7, 74, 74, 80], [1.0, 9, 9, 11]], dtype=float)),
+        "paper": "#ffffff",
+        "surface": "#fafafa",
+        "ink": "#09090b",
+        "muted": "#52525b",
+        "accent": "#18181b",
+        "f0": "#dc2626",
+        "halo": "#ffffff",
+        "hair": "#d4d4d8",
+        "label": "silver gelatin monochrome · print-safe B&W · vermilion f0",
+    },
+    "infrared": {
+        "lut": _build_lut(np.array([[0.0, 9, 11, 26], [0.28, 49, 27, 146], [0.58, 194, 24, 91], [0.85, 255, 111, 0], [1.0, 255, 249, 196]], dtype=float)),
+        "paper": "#090b1a",
+        "surface": "#12162e",
+        "ink": "#f8fafc",
+        "muted": "#c4b5fd",
+        "accent": "#f43f5e",
+        "f0": "#a3e635",
+        "halo": "#090b1a",
+        "hair": "#272b4a",
+        "label": "infrared thermal telemetry · FLIR palette · lime f0",
+    },
+    "terracotta": {
+        "lut": _build_lut(np.array([[0.0, 247, 241, 232], [0.32, 232, 196, 168], [0.65, 194, 92, 48], [0.88, 124, 45, 18], [1.0, 41, 21, 14]], dtype=float)),
+        "paper": "#f7f1e8",
+        "surface": "#fcf9f4",
+        "ink": "#29150e",
+        "muted": "#7c5a4a",
+        "accent": "#9a3412",
+        "f0": "#1d4ed8",
+        "halo": "#f7f1e8",
+        "hair": "#decbb8",
+        "label": "terracotta clay · architectural earth · cobalt f0",
+    },
 }
 
 
@@ -1046,5 +1106,96 @@ def hpss_risograph_svg(
         f'<text x="{pl}" y="38" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="#57534e">Subtractive duotone overprint · {fmin:.0f}–{fmax:.0f} Hz log scale</text>'
         f'<image x="{pl}" y="{pt}" width="{pw}" height="{ph}" preserveAspectRatio="none" href="data:image/png;base64,{b64}"/>'
         f'<rect x="{pl}" y="{pt}" width="{pw}" height="{ph}" fill="none" stroke="#141412" stroke-width="1"/>'
+        "</svg>"
+    )
+
+
+def phase_portrait_svg(
+    y: np.ndarray,
+    *,
+    delay: int = 8,
+    max_points: int = 1800,
+    size: int = 380,
+    theme: str = "phosphor",
+    title: str = "Delay-Embedding Phase Portrait",
+) -> str:
+    """Takens delay-embedding attractor `(y[n], y[n + delay])` in pure vector SVG."""
+    th = THEMES.get(theme, THEMES["phosphor"])
+    paper, surface, ink, muted, accent, hair = str(th["paper"]), str(th["surface"]), str(th["ink"]), str(th["muted"]), str(th["accent"]), str(th["hair"])
+    sig = np.asarray(y, dtype=np.float64).ravel()
+    st = html.escape(title)
+    cx, cy, r = size * 0.5, size * 0.54, size * 0.36
+    pts: list[str] = []
+    if sig.size > delay + 2:
+        step = max(1, (sig.size - delay) // max_points)
+        x_raw = sig[:-delay:step]
+        y_raw = sig[delay::step]
+        fin = np.isfinite(x_raw) & np.isfinite(y_raw)
+        x_v, y_v = x_raw[fin], y_raw[fin]
+        peak = float(np.max(np.abs(np.concatenate([x_v, y_v])))) if x_v.size else 1.0
+        peak = peak if peak > 1e-18 else 1.0
+        pts = [f"{cx + (xv / peak) * r:.1f},{cy - (yv / peak) * r:.1f}" for xv, yv in zip(x_v, y_v)]
+    poly = f'<polyline fill="none" stroke="{accent}" stroke-opacity="0.72" stroke-width="1.0" points="{" ".join(pts)}"/>' if len(pts) >= 2 else ""
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}">'
+        f'<rect width="{size}" height="{size}" fill="{paper}"/>'
+        f'<rect x="{cx - r:.1f}" y="{cy - r:.1f}" width="{2 * r:.1f}" height="{2 * r:.1f}" fill="{surface}" stroke="{hair}"/>'
+        f'<line x1="{cx - r:.1f}" y1="{cy:.1f}" x2="{cx + r:.1f}" y2="{cy:.1f}" stroke="{hair}" stroke-dasharray="2 3"/>'
+        f'<line x1="{cx:.1f}" y1="{cy - r:.1f}" x2="{cx:.1f}" y2="{cy + r:.1f}" stroke="{hair}" stroke-dasharray="2 3"/>'
+        f'<text x="{cx:.1f}" y="24" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="13.5" font-weight="700" fill="{ink}">{st}</text>'
+        f'<text x="{cx:.1f}" y="39" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">Takens attractor (y[n], y[n+{delay}])</text>'
+        + poly
+        + "</svg>"
+    )
+
+
+def radial_spectrogram_svg(
+    S_db: np.ndarray,
+    *,
+    size: int = 400,
+    theme: str = "phosphor",
+    title: str = "Radial Vinyl Spectrogram",
+) -> str:
+    """Circular polar spectrogram: time sweeps 0°→360°, frequency radiates outward from center to rim."""
+    th = THEMES.get(theme, THEMES["phosphor"])
+    lut: np.ndarray = th["lut"]  # type: ignore[assignment]
+    paper, ink, muted, accent = str(th["paper"]), str(th["ink"]), str(th["muted"]), str(th["accent"])
+    mat = np.asarray(S_db, dtype=np.float64)
+    st = html.escape(title)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" role="img" aria-label="{st}"></svg>'
+
+    res = 260
+    yy, xx = np.mgrid[0:res, 0:res]
+    dx = (xx - res * 0.5) / (res * 0.46)
+    dy = (yy - res * 0.5) / (res * 0.46)
+    rad = np.sqrt(dx * dx + dy * dy)
+    ang = (np.arctan2(dy, dx) + np.pi * 0.5) % (2.0 * np.pi)
+
+    fin = mat[np.isfinite(mat)]
+    vmin = float(np.percentile(fin, 10)) if fin.size else -80.0
+    vmax = float(np.max(fin)) if fin.size else 0.0
+    norm = np.clip((np.nan_to_num(mat, nan=vmin) - vmin) / max(1e-6, vmax - vmin), 0.0, 1.0)
+    nb, nf = norm.shape
+    r_inner = 0.20
+    b_idx = np.clip(((rad - r_inner) / (1.0 - r_inner) * (nb - 1)).astype(int), 0, nb - 1)
+    t_idx = np.clip((ang / (2.0 * np.pi) * (nf - 1)).astype(int), 0, nf - 1)
+    sampled = norm[b_idx, t_idx]
+    rgb = lut[(sampled * 255.0).astype(np.uint8)]
+
+    # Mask outside disc and inner vinyl spindle hole with theme paper color
+    pr, pg, pb = int(paper[1:3], 16), int(paper[3:5], 16), int(paper[5:7], 16)
+    mask = (rad > 1.0) | (rad < r_inner)
+    rgb[mask] = [pr, pg, pb]
+    b64 = _encode_png_b64(rgb)
+    cx, cy, img_s = size * 0.5, size * 0.55, size * 0.78
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}">'
+        f'<rect width="{size}" height="{size}" fill="{paper}"/>'
+        f'<text x="{cx:.1f}" y="24" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="{ink}">{st}</text>'
+        f'<text x="{cx:.1f}" y="39" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="{muted}">time: 0°→360° clockwise · freq: inner→outer</text>'
+        f'<image x="{cx - img_s * 0.5:.1f}" y="{cy - img_s * 0.5:.1f}" width="{img_s:.1f}" height="{img_s:.1f}" href="data:image/png;base64,{b64}"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{img_s * 0.46:.1f}" fill="none" stroke="{accent}" stroke-opacity="0.5" stroke-width="1.2"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{img_s * 0.46 * r_inner:.1f}" fill="none" stroke="{accent}" stroke-opacity="0.6" stroke-width="1"/>'
         "</svg>"
     )

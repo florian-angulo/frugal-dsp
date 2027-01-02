@@ -146,6 +146,8 @@ def main() -> None:
         ),
         "ridgeline.svg": viz.ridgeline_svg(S_db, sr=sr),
         "hpss_risograph.svg": viz.hpss_risograph_svg(S_h_db, S_p_db, sr=sr),
+        "phase_portrait.svg": viz.phase_portrait_svg(sig[:4000], delay=9, theme="phosphor"),
+        "radial_spectrogram.svg": viz.radial_spectrogram_svg(S_db, theme="phosphor"),
         "waveshow.svg": viz.waveshow_svg(sig, sr, title="FM/Analog Synth Phrase — Waveform Envelope"),
         "specshow.svg": viz.specshow_svg(S_db, sr=sr, hop_length=hop, title="Log-Frequency Spectrogram (Real rFFT STFT, Inferno)"),
         "hpcp_polar.svg": viz.hpcp_polar_svg(hpcp, title="Continuous S¹ HPCP (5-cent)"),
