@@ -1664,3 +1664,197 @@ def stained_glass_voronoi_svg(
         + "".join(panes)
         + "</svg>"
     )
+
+
+def graphic_score_xenakis_svg(
+    S_db: np.ndarray,
+    *,
+    sr: int = 16000,
+    width: int = 860,
+    height: int = 240,
+    title: str = "Graphic Score — Stochastic Clouds (1958)",
+) -> str:
+    """Mid-century avant-garde orchestral score: glissando vectors, dynamics clouds & time-grid."""
+    mat = np.asarray(S_db, dtype=np.float64)
+    st = html.escape(title)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
+    sub = _resample_log_y(mat, sr, 65.0, 4000.0, 18)
+    fin = sub[np.isfinite(sub)]
+    vmin = float(np.percentile(fin, 12)) if fin.size else -75.0
+    vmax = float(np.max(fin)) if fin.size else 0.0
+    thresh = vmin + 0.52 * (vmax - vmin)
+    pl, pt, pw, ph = 52.0, 44.0, float(width - 78), float(height - 72)
+    nr, nc = sub.shape
+    grid_lines: list[str] = []
+    for i in range(11):
+        gx = pl + i * (pw / 10.0)
+        grid_lines.append(f'<line x1="{gx:.1f}" y1="{pt:.1f}" x2="{gx:.1f}" y2="{pt + ph:.1f}" stroke="#d6d0c4" stroke-width="0.6"/>')
+    for j in range(5):
+        gy = pt + j * (ph / 4.0)
+        grid_lines.append(f'<line x1="{pl:.1f}" y1="{gy:.1f}" x2="{pl + pw:.1f}" y2="{gy:.1f}" stroke="#d6d0c4" stroke-width="0.6"/>')
+    marks: list[str] = []
+    step_c = max(1, nc // 36)
+    for r in range(nr):
+        y = pt + ph - (r + 0.5) * (ph / nr)
+        run_start = None
+        for c in range(0, nc, step_c):
+            v = sub[r, c]
+            active = bool(np.isfinite(v) and v >= thresh)
+            x = pl + (c / max(1, nc - 1)) * pw
+            if active:
+                norm = float(np.clip((v - thresh) / max(1e-6, vmax - thresh), 0.0, 1.0))
+                if run_start is None:
+                    run_start = (x, y, norm)
+                if norm > 0.72:
+                    marks.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{1.5 + 3.2 * norm:.1f}" fill="#141412" opacity="0.82"/>')
+                else:
+                    marks.append(f'<line x1="{x - 3:.1f}" y1="{y:.1f}" x2="{x + 3:.1f}" y2="{y - 2.0 * norm:.1f}" stroke="#8f211c" stroke-width="{0.8 + 1.4 * norm:.1f}"/>')
+            elif run_start is not None:
+                sx, sy, sn = run_start
+                if x - sx > 12:
+                    marks.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{x:.1f}" y2="{sy - 4.0 * sn:.1f}" stroke="#141412" stroke-width="{1.0 + 1.8 * sn:.1f}" stroke-linecap="round"/>')
+                run_start = None
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
+        f'<rect width="{width}" height="{height}" fill="#f6f3eb"/>'
+        f'<text x="{pl}" y="25" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#141412">{st}</text>'
+        f'<text x="{width - 26}" y="25" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#57534e">ff · mf · p — glissandi &amp; pitch clouds</text>'
+        + "".join(grid_lines)
+        + "".join(marks)
+        + f'<rect x="{pl:.1f}" y="{pt:.1f}" width="{pw:.1f}" height="{ph:.1f}" fill="none" stroke="#141412" stroke-width="1.0"/>'
+        + f'<text x="{pl}" y="{height - 12}" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#57534e">0 s</text>'
+        + f'<text x="{pl + pw}" y="{height - 12}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#57534e">tempo →</text>'
+        + "</svg>"
+    )
+
+
+def copperplate_engraving_svg(
+    S_db: np.ndarray,
+    *,
+    sr: int = 16000,
+    width: int = 860,
+    height: int = 230,
+    title: str = "Copperplate Burin Engraving (1850)",
+) -> str:
+    """19th-century scientific plate: energy-modulated horizontal burin hatching on vellum."""
+    mat = np.asarray(S_db, dtype=np.float64)
+    st = html.escape(title)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
+    sub = _resample_log_y(mat, sr, 70.0, 4200.0, 22)
+    fin = sub[np.isfinite(sub)]
+    vmin = float(np.percentile(fin, 10)) if fin.size else -75.0
+    vmax = float(np.max(fin)) if fin.size else 0.0
+    pl, pt, pw, ph = 34.0, 44.0, float(width - 68), float(height - 68)
+    nr, nc = sub.shape
+    c_step = max(1, nc // 64)
+    strokes: list[str] = []
+    for r in range(nr):
+        y = pt + ph - (r + 0.5) * (ph / nr)
+        for c in range(0, nc - c_step, c_step):
+            v = sub[r, c]
+            if not np.isfinite(v):
+                continue
+            norm = float(np.clip((v - vmin) / max(1e-6, vmax - vmin), 0.0, 1.0))
+            if norm < 0.12:
+                continue
+            x0 = pl + (c / max(1, nc - 1)) * pw
+            x1 = pl + ((c + c_step) / max(1, nc - 1)) * pw
+            sw = 0.35 + 2.6 * (norm ** 1.4)
+            strokes.append(f'<line x1="{x0:.1f}" y1="{y:.1f}" x2="{x1:.1f}" y2="{y:.1f}" stroke="#231c14" stroke-width="{sw:.2f}" stroke-linecap="butt"/>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
+        f'<rect width="{width}" height="{height}" fill="#f2ebd9"/>'
+        f'<rect x="14" y="10" width="{width - 28}" height="{height - 20}" fill="none" stroke="#3b2f22" stroke-width="1.2"/>'
+        f'<rect x="18" y="14" width="{width - 36}" height="{height - 28}" fill="none" stroke="#3b2f22" stroke-width="0.5"/>'
+        f'<text x="{width / 2:.1f}" y="33" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="13.5" font-weight="700" letter-spacing="0.8" fill="#231c14">{st}</text>'
+        + "".join(strokes)
+        + f'<text x="{width / 2:.1f}" y="{height - 16}" text-anchor="middle" font-family="Georgia,Palatino,serif" font-style="italic" font-size="9" fill="#4f4030">Fig. IV — Planche gravée au burin · échelle logarithmique</text>'
+        + "</svg>"
+    )
+
+
+def teletype_strip_svg(
+    signal: np.ndarray,
+    *,
+    width: int = 860,
+    height: int = 190,
+    title: str = "Oscillograph Paper Strip (1943)",
+) -> str:
+    """Sprocket-holed ivory chart paper with pale-red millimeter grid and blue fountain-pen trace."""
+    y = np.asarray(signal, dtype=np.float64).ravel()
+    st = html.escape(title)
+    if y.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"><title>{st}</title></svg>'
+    fin = y[np.isfinite(y)]
+    peak = float(np.max(np.abs(fin))) if fin.size else 1.0
+    if peak < 1e-12:
+        peak = 1.0
+    n_pts = min(420, y.size)
+    idx = np.linspace(0, y.size - 1, n_pts, dtype=int)
+    pl, pt, pw, ph = 32.0, 38.0, float(width - 64), float(height - 76)
+    mid = pt + ph / 2.0
+    pts = []
+    for k, ii in enumerate(idx):
+        val = 0.0 if not np.isfinite(y[ii]) else float(y[ii]) / peak
+        xx = pl + (k / max(1, n_pts - 1)) * pw
+        yy = mid - val * (ph * 0.42)
+        pts.append(f"{xx:.1f},{yy:.1f}")
+    grid: list[str] = []
+    for i in range(0, int(pw) + 1, 20):
+        grid.append(f'<line x1="{pl + i:.1f}" y1="{pt:.1f}" x2="{pl + i:.1f}" y2="{pt + ph:.1f}" stroke="#e2a7a1" stroke-width="0.6"/>')
+    for j in range(0, int(ph) + 1, 16):
+        grid.append(f'<line x1="{pl:.1f}" y1="{pt + j:.1f}" x2="{pl + pw:.1f}" y2="{pt + j:.1f}" stroke="#e2a7a1" stroke-width="0.6"/>')
+    holes: list[str] = []
+    for hx in range(28, width - 20, 26):
+        holes.append(f'<circle cx="{hx}" cy="16" r="4.2" fill="#2c2a27"/>')
+        holes.append(f'<circle cx="{hx}" cy="{height - 16}" r="4.2" fill="#2c2a27"/>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}"><title>{st}</title>'
+        f'<rect width="{width}" height="{height}" fill="#fbf4e2"/>'
+        + "".join(holes)
+        + "".join(grid)
+        + f'<polyline points="{" ".join(pts)}" fill="none" stroke="#16427a" stroke-width="1.35" stroke-linejoin="round"/>'
+        + f'<text x="{pl}" y="{pt - 6}" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="700" fill="#7a2a24">{st}</text>'
+        + f'<text x="{width - pl}" y="{pt - 6}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#7a2a24">CHART NO. 43-B · BLUE INK</text>'
+        + "</svg>"
+    )
+
+
+def lissajous_scope_svg(
+    signal: np.ndarray,
+    *,
+    delay_samples: int = 12,
+    size: int = 280,
+    title: str = "Lissajous CRT Vectorscope (1962)",
+) -> str:
+    """Phosphor CRT vectorscope plotting (x[n], x[n+d]) phase trajectory inside a graticule."""
+    y = np.asarray(signal, dtype=np.float64).ravel()
+    st = html.escape(title)
+    if y.size <= delay_samples + 4:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" role="img" aria-label="{st}"><title>{st}</title></svg>'
+    d = max(1, min(delay_samples, y.size // 4))
+    x0, x1 = y[:-d], y[d:]
+    mask = np.isfinite(x0) & np.isfinite(x1)
+    x0, x1 = x0[mask], x1[mask]
+    peak = float(max(np.max(np.abs(x0)) if x0.size else 1.0, np.max(np.abs(x1)) if x1.size else 1.0, 1e-12))
+    n_pts = min(650, x0.size)
+    idx = np.linspace(0, max(0, x0.size - 1), n_pts, dtype=int)
+    cx = size / 2.0
+    cy = size / 2.0 + 6.0
+    rad = size * 0.37
+    pts = [f"{cx + (float(x0[i]) / peak) * rad:.1f},{cy - (float(x1[i]) / peak) * rad:.1f}" for i in idx]
+    poly = " ".join(pts)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}"><title>{st}</title>'
+        f'<rect width="{size}" height="{size}" rx="18" fill="#07130d"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad + 8:.1f}" fill="#0a1f14" stroke="#1f5c3a" stroke-width="2"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad * 0.66:.1f}" fill="none" stroke="#194a30" stroke-width="0.7" stroke-dasharray="3 3"/>'
+        f'<line x1="{cx - rad:.1f}" y1="{cy:.1f}" x2="{cx + rad:.1f}" y2="{cy:.1f}" stroke="#1f5c3a" stroke-width="0.8"/>'
+        f'<line x1="{cx:.1f}" y1="{cy - rad:.1f}" x2="{cx:.1f}" y2="{cy + rad:.1f}" stroke="#1f5c3a" stroke-width="0.8"/>'
+        f'<polyline points="{poly}" fill="none" stroke="#22c55e" stroke-width="3.2" opacity="0.22" stroke-linejoin="round"/>'
+        f'<polyline points="{poly}" fill="none" stroke="#86efac" stroke-width="1.2" opacity="0.92" stroke-linejoin="round"/>'
+        f'<text x="{cx:.1f}" y="22" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="700" fill="#86efac">{st}</text>'
+        + "</svg>"
+    )
