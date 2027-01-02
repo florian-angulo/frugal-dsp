@@ -121,12 +121,7 @@ pub fn melspectrogram(
             }
             let src = &power[k * n_frames..(k + 1) * n_frames];
             let dst = &mut out[m * n_frames..(m + 1) * n_frames];
-            for t in 0..n_frames {
-                let p = src[t];
-                if p.is_finite() && p > 0.0 {
-                    dst[t] += w * p;
-                }
-            }
+            crate::simd::mel_accum_row_f64(dst, src, w);
         }
     }
     out
@@ -145,6 +140,13 @@ pub fn mfcc_from_mel(mel_power: &[f64], n_mels: usize, n_frames: usize, n_mfcc: 
 
     let mut out = vec![0.0_f64; k_out * n_frames];
     let mut log_col = vec![0.0_f64; n_mels];
+    let mut cos_table = vec![0.0_f64; k_out * n_mels];
+    for c in 0..k_out {
+        for m in 0..n_mels {
+            let angle = PI * ((m as f64) + 0.5) * (c as f64) * inv_n;
+            cos_table[c * n_mels + m] = angle.cos();
+        }
+    }
 
     for t in 0..n_frames {
         for m in 0..n_mels {
@@ -154,11 +156,8 @@ pub fn mfcc_from_mel(mel_power: &[f64], n_mels: usize, n_frames: usize, n_mfcc: 
         }
         for c in 0..k_out {
             let scale = if c == 0 { s0 } else { sk };
-            let mut sum = 0.0_f64;
-            for m in 0..n_mels {
-                let angle = PI * ((m as f64) + 0.5) * (c as f64) * inv_n;
-                sum += log_col[m] * angle.cos();
-            }
+            let cos_row = &cos_table[c * n_mels..(c + 1) * n_mels];
+            let sum = crate::simd::dot_f64(&log_col, cos_row);
             out[c * n_frames + t] = scale * sum;
         }
     }

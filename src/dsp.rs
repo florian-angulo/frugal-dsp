@@ -169,18 +169,7 @@ pub fn track_f0_cmndf_core(
     for idx in 0..n_frames {
         let start = idx * hop_length;
         let frame = &signal[start..start + frame_length];
-        let mut raw_scale = 0.0_f64;
-        let mut all_finite = true;
-        for &v in frame {
-            if !v.is_finite() {
-                all_finite = false;
-                break;
-            }
-            let av = v.abs();
-            if av > raw_scale {
-                raw_scale = av;
-            }
-        }
+        let (all_finite, raw_scale) = crate::simd::all_finite_max_abs(frame);
         if !all_finite {
             continue;
         }
@@ -188,18 +177,9 @@ pub fn track_f0_cmndf_core(
         if raw_scale == 0.0 {
             continue;
         }
-        let mut sum_scaled = 0.0_f64;
-        for &v in frame {
-            sum_scaled += v / raw_scale;
-        }
-        let mean_scaled = sum_scaled * inv_n;
-        let mut peak_scaled = 0.0_f64;
-        for &v in frame {
-            let c = (v / raw_scale - mean_scaled).abs();
-            if c > peak_scaled {
-                peak_scaled = c;
-            }
-        }
+        let inv_raw = 1.0 / raw_scale;
+        let mean_scaled = crate::simd::sum_scaled_f64(frame, inv_raw) * inv_n;
+        let peak_scaled = crate::simd::peak_centered_f64(frame, inv_raw, mean_scaled);
         let peak_abs = if peak_scaled <= f64::MAX / raw_scale {
             peak_scaled * raw_scale
         } else {
@@ -242,25 +222,16 @@ pub fn track_f0_cmndf_core(
         let start = idx * hop_length;
         let frame = &signal[start..start + frame_length];
 
-        let mut raw_scale = 0.0_f64;
-        for &v in frame {
-            let av = v.abs();
-            if av > raw_scale {
-                raw_scale = av;
-            }
-        }
+        let raw_scale = crate::simd::max_abs_f64(frame);
         if raw_scale == 0.0 {
             continue;
         }
-        let mut sum_scaled = 0.0_f64;
-        for &v in frame {
-            sum_scaled += v / raw_scale;
-        }
-        let mean_scaled = sum_scaled * inv_n;
+        let inv_raw = 1.0 / raw_scale;
+        let mean_scaled = crate::simd::sum_scaled_f64(frame, inv_raw) * inv_n;
 
         let mut peak_scaled = 0.0_f64;
         for (j, &v) in frame.iter().enumerate() {
-            let c = v / raw_scale - mean_scaled;
+            let c = v * inv_raw - mean_scaled;
             f_norm[j] = c;
             let ac = c.abs();
             if ac > peak_scaled {
@@ -709,19 +680,10 @@ pub fn compute_hpcp_counts_core(
             continue;
         }
 
-        let mut sum_s = 0.0_f64;
-        for &v in frame {
-            sum_s += v / raw_scale;
-        }
+        let sum_s = crate::simd::sum_scaled_f64(frame, 1.0 / raw_scale);
         let mean_s = sum_s * inv_n;
 
-        let mut peak_s = 0.0_f64;
-        for &v in frame {
-            let c = (v / raw_scale - mean_s).abs();
-            if c > peak_s {
-                peak_s = c;
-            }
-        }
+        let peak_s = crate::simd::peak_centered_f64(frame, 1.0 / raw_scale, mean_s);
         let peak_abs = if peak_s <= f64::MAX / raw_scale {
             peak_s * raw_scale
         } else {

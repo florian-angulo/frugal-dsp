@@ -59,7 +59,7 @@ pub fn delta_features(data: &[f64], n_features: usize, n_frames: usize, width: u
     }
     let w = if width < 3 {
         3
-    } else if width % 2 == 0 {
+    } else if width.is_multiple_of(2) {
         width + 1
     } else {
         width
