@@ -1283,3 +1283,188 @@ def radial_spectrogram_svg(
         f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{img_s * 0.46 * r_inner:.1f}" fill="none" stroke="{accent}" stroke-opacity="0.6" stroke-width="1"/>'
         "</svg>"
     )
+
+
+def piano_roll_engraving_svg(
+    S_db: np.ndarray,
+    *,
+    sr: int = 16000,
+    fmin: float = 110.0,
+    fmax: float = 1760.0,
+    n_notes: int = 36,
+    threshold_db: float = -28.0,
+    width: int = 860,
+    height: int = 230,
+    title: str = "Player-Piano Punched Roll (1905)",
+) -> str:
+    """Vintage Welte-Mignon perforated paper roll: active pitch-time cells punched as dark slots on aged cream paper."""
+    mat = np.asarray(S_db, dtype=np.float64)
+    st = html.escape(title)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+    roll = _resample_log_y(mat, sr, fmin, fmax, max(8, n_notes))
+    nr, nf = roll.shape
+    pl, pt, pw, ph = 36.0, 50.0, float(width - 72), float(height - 84)
+    cw, ch = pw / max(1, nf), ph / max(1, nr)
+
+    # Sprocket holes along top and bottom margins
+    sprockets = "".join(
+        f'<circle cx="{pl + i * 24:.1f}" cy="{pt - 10:.1f}" r="3.2" fill="#2c241b" fill-opacity="0.75"/>'
+        f'<circle cx="{pl + i * 24:.1f}" cy="{pt + ph + 10:.1f}" r="3.2" fill="#2c241b" fill-opacity="0.75"/>'
+        for i in range(int(pw // 24) + 1)
+    )
+    slots: list[str] = []
+    for r in range(nr):
+        yy = pt + ph - (r + 1) * ch + 0.8
+        for c in range(nf):
+            if np.isfinite(roll[r, c]) and roll[r, c] >= threshold_db:
+                xx = pl + c * cw
+                slots.append(f'<rect x="{xx:.1f}" y="{yy:.1f}" width="{max(2.2, cw + 0.4):.1f}" height="{max(2.0, ch - 1.4):.1f}" rx="1.2" fill="#231c14"/>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<rect width="{width}" height="{height}" fill="#efe6d2"/>'
+        f'<rect x="{pl - 8}" y="{pt - 18}" width="{pw + 16}" height="{ph + 36}" fill="#f6efe0" stroke="#bba88a" stroke-width="1"/>'
+        f'<text x="{pl}" y="22" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#231c14">{st}</text>'
+        f'<text x="{width - pl}" y="22" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#6b5b45">perforated roll · {fmin:.0f}–{fmax:.0f} Hz · {n_notes} tracks</text>'
+        + sprockets
+        + "".join(slots)
+        + "</svg>"
+    )
+
+
+def seismograph_drum_svg(
+    y: np.ndarray,
+    *,
+    n_lines: int = 6,
+    width: int = 860,
+    height: int = 240,
+    title: str = "Acoustic Kymograph / Seismograph Drum (1890)",
+) -> str:
+    """Marey kymograph / seismograph millimeter-paper multi-line fountain-pen needle trace."""
+    sig = np.asarray(y, dtype=np.float64).ravel()
+    st = html.escape(title)
+    pl, pt, pw, ph = 36.0, 42.0, float(width - 72), float(height - 60)
+    # Fine millimeter graph grid in vintage faded rose-rust
+    grid = "".join(
+        f'<line x1="{pl + x:.1f}" y1="{pt}" x2="{pl + x:.1f}" y2="{pt + ph}" stroke="#e2b9b0" stroke-width="0.5"/>'
+        for x in range(0, int(pw) + 1, 16)
+    ) + "".join(
+        f'<line x1="{pl}" y1="{pt + yy:.1f}" x2="{pl + pw}" y2="{pt + yy:.1f}" stroke="#e2b9b0" stroke-width="0.5"/>'
+        for yy in range(0, int(ph) + 1, 16)
+    )
+    traces = ""
+    if sig.size > n_lines * 4:
+        fin = sig[np.isfinite(sig)]
+        peak = float(np.max(np.abs(fin))) if fin.size else 1.0
+        peak = peak if peak > 1e-18 else 1.0
+        chunk = sig.size // n_lines
+        row_h = ph / n_lines
+        for row in range(n_lines):
+            seg = sig[row * chunk : (row + 1) * chunk]
+            step = max(1, seg.size // 420)
+            s_sub = seg[::step]
+            cy = pt + (row + 0.5) * row_h
+            pts = [
+                f"{pl + (i / max(1, s_sub.size - 1)) * pw:.1f},{cy - (float(v) / peak) * (row_h * 0.44):.1f}"
+                for i, v in enumerate(s_sub)
+                if np.isfinite(v)
+            ]
+            if len(pts) >= 2:
+                traces += f'<polyline fill="none" stroke="#182030" stroke-width="0.95" points="{" ".join(pts)}"/>'
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<rect width="{width}" height="{height}" fill="#f7f1e6"/>'
+        f'<rect x="{pl}" y="{pt}" width="{pw}" height="{ph}" fill="#fbf7ef" stroke="#c99b91" stroke-width="1"/>'
+        f'<text x="{pl}" y="25" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#182030">{st}</text>'
+        f'<text x="{width - pl}" y="25" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#7c564f">{n_lines} continuous needle sweeps · millimeter paper</text>'
+        + grid
+        + traces
+        + "</svg>"
+    )
+
+
+def halftone_woodcut_svg(
+    S_db: np.ndarray,
+    *,
+    sr: int = 16000,
+    fmin: float = 80.0,
+    fmax: float = 4000.0,
+    cols: int = 72,
+    rows: int = 24,
+    width: int = 860,
+    height: int = 240,
+    title: str = "Vintage Newspaper Halftone Engraving (1930)",
+) -> str:
+    """100% pure-vector Ben-Day halftone dot screen: circle radius encodes spectral dB on warm newsprint."""
+    mat = np.asarray(S_db, dtype=np.float64)
+    st = html.escape(title)
+    if mat.ndim != 2 or mat.size == 0:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="{st}"></svg>'
+    sub_y = _resample_log_y(mat, sr, fmin, fmax, rows)
+    c_idx = np.linspace(0, sub_y.shape[1] - 1, min(cols, sub_y.shape[1]), dtype=int)
+    grid = sub_y[:, c_idx]
+    fin = grid[np.isfinite(grid)]
+    vmin = float(np.percentile(fin, 15)) if fin.size else -75.0
+    vmax = float(np.max(fin)) if fin.size else 0.0
+    norm = np.clip((np.nan_to_num(grid, nan=vmin) - vmin) / max(1e-6, vmax - vmin), 0.0, 1.0)
+    pl, pt, pw, ph = 38.0, 44.0, float(width - 76), float(height - 64)
+    nr, nc = norm.shape
+    dx, dy = pw / nc, ph / nr
+    max_r = min(dx, dy) * 0.48
+    dots: list[str] = []
+    for r in range(nr):
+        yy = pt + ph - (r + 0.5) * dy
+        for c in range(nc):
+            rad = float(norm[r, c]) ** 1.15 * max_r
+            if rad >= 0.65:
+                xx = pl + (c + 0.5) * dx
+                dots.append(f'<circle cx="{xx:.1f}" cy="{yy:.1f}" r="{rad:.2f}" fill="#1b1917"/>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{st}">'
+        f'<rect width="{width}" height="{height}" fill="#f3ede0"/>'
+        f'<rect x="{pl}" y="{pt}" width="{pw}" height="{ph}" fill="#f8f4ea" stroke="#1b1917" stroke-width="1"/>'
+        f'<text x="{pl}" y="25" font-family="Georgia,Palatino,serif" font-size="14" font-weight="700" fill="#1b1917">{st}</text>'
+        f'<text x="{width - pl}" y="25" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#57534e">100% vector Ben-Day screen · radius = dB energy</text>'
+        + "".join(dots)
+        + "</svg>"
+    )
+
+
+def cymatics_mandala_svg(
+    hpcp: np.ndarray,
+    *,
+    size: int = 380,
+    title: str = "Chladni Cymatics Plate (1787)",
+) -> str:
+    """Chladni vibrating brass-plate interference mandala driven by continuous S¹ harmonic weights."""
+    vals = np.asarray(hpcp, dtype=np.float64).ravel()
+    st = html.escape(title)
+    cx, cy, r_max = size * 0.5, size * 0.54, size * 0.36
+    fin = vals[np.isfinite(vals)]
+    peak = float(np.max(fin)) if fin.size else 1.0
+    peak = peak if peak > 1e-18 else 1.0
+    # Extract top 5 harmonic angles from continuous S1 HPCP
+    n = max(1, vals.size)
+    theta = np.linspace(0.0, 2.0 * np.pi, 360, endpoint=False)
+    rings = ""
+    for k, scale in ((1, 0.92), (2, 0.72), (3, 0.52), (4, 0.34)):
+        # Modulate each Chladni nodal ring by harmonic Fourier components of HPCP
+        mod = np.zeros_like(theta)
+        for m in range(1, 7):
+            idx = (m * k * n // 12) % n
+            amp = (max(0.0, float(vals[idx])) / peak) if vals.size else 0.3
+            mod += amp * np.cos((m + k) * theta)
+        mod_norm = mod / max(1e-6, float(np.max(np.abs(mod))) + 1.5)
+        rad = r_max * scale * (1.0 + 0.22 * mod_norm)
+        pts = " ".join(f"{cx + rr * np.cos(a):.1f},{cy + rr * np.sin(a):.1f}" for rr, a in zip(rad, theta))
+        rings += f'<polygon points="{pts}" fill="none" stroke="#e8d5a3" stroke-opacity="{0.45 + 0.12 * k:.2f}" stroke-width="{1.6 - 0.2 * k:.2f}"/>'
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{st}">'
+        f'<rect width="{size}" height="{size}" fill="#141210"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_max + 8:.1f}" fill="#1c1814" stroke="#b08d57" stroke-width="1.2"/>'
+        f'<text x="{cx:.1f}" y="24" text-anchor="middle" font-family="Georgia,Palatino,serif" font-size="13.5" font-weight="700" fill="#f3e5c0">{st}</text>'
+        f'<text x="{cx:.1f}" y="39" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#b08d57">sand-plate nodal interference from continuous S¹</text>'
+        + rings
+        + f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="3" fill="#e8d5a3"/>'
+        "</svg>"
+    )

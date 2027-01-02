@@ -76,3 +76,7 @@ def test_seven_specialized_analytical_viz_helpers() -> None:
     _assert_valid_svg(viz.hpss_risograph_svg(S_h, S_p, sr=sr))
     _assert_valid_svg(viz.phase_portrait_svg(sig, delay=8, theme="phosphor"))
     _assert_valid_svg(viz.radial_spectrogram_svg(S_h, theme="phosphor"))
+    _assert_valid_svg(viz.piano_roll_engraving_svg(S_h, sr=sr))
+    _assert_valid_svg(viz.seismograph_drum_svg(sig))
+    _assert_valid_svg(viz.halftone_woodcut_svg(S_h, sr=sr))
+    _assert_valid_svg(viz.cymatics_mandala_svg(np.ones(240)))
