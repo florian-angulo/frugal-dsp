@@ -1723,6 +1723,9 @@ def graphic_score_xenakis_svg(
         + "".join(grid_lines)
         + "".join(marks)
         + f'<rect x="{pl:.1f}" y="{pt:.1f}" width="{pw:.1f}" height="{ph:.1f}" fill="none" stroke="#141412" stroke-width="1.0"/>'
+        + f'<text x="{pl - 6:.1f}" y="{pt + 8:.1f}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="8" fill="#57534e">4 kHz</text>'
+        + f'<text x="{pl - 6:.1f}" y="{pt + ph * 0.5 + 3:.1f}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="8" fill="#57534e">500 Hz</text>'
+        + f'<text x="{pl - 6:.1f}" y="{pt + ph:.1f}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="8" fill="#57534e">65 Hz</text>'
         + f'<text x="{pl}" y="{height - 12}" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#57534e">0 s</text>'
         + f'<text x="{pl + pw}" y="{height - 12}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#57534e">tempo →</text>'
         + "</svg>"
@@ -1815,6 +1818,7 @@ def teletype_strip_svg(
         f'<rect width="{width}" height="{height}" fill="#fbf4e2"/>'
         + "".join(holes)
         + "".join(grid)
+        + f'<line x1="{pl:.1f}" y1="{mid:.1f}" x2="{pl + pw:.1f}" y2="{mid:.1f}" stroke="#c96b63" stroke-width="0.9" stroke-dasharray="4 3"/>'
         + f'<polyline points="{" ".join(pts)}" fill="none" stroke="#16427a" stroke-width="1.35" stroke-linejoin="round"/>'
         + f'<text x="{pl}" y="{pt - 6}" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="700" fill="#7a2a24">{st}</text>'
         + f'<text x="{width - pl}" y="{pt - 6}" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="8.5" fill="#7a2a24">CHART NO. 43-B · BLUE INK</text>'
@@ -1853,6 +1857,8 @@ def lissajous_scope_svg(
         f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad * 0.66:.1f}" fill="none" stroke="#194a30" stroke-width="0.7" stroke-dasharray="3 3"/>'
         f'<line x1="{cx - rad:.1f}" y1="{cy:.1f}" x2="{cx + rad:.1f}" y2="{cy:.1f}" stroke="#1f5c3a" stroke-width="0.8"/>'
         f'<line x1="{cx:.1f}" y1="{cy - rad:.1f}" x2="{cx:.1f}" y2="{cy + rad:.1f}" stroke="#1f5c3a" stroke-width="0.8"/>'
+        f'<text x="{cx + rad + 4:.1f}" y="{cy + 3:.1f}" font-family="ui-monospace,Consolas,monospace" font-size="7.5" fill="#4ade80">x[n]</text>'
+        f'<text x="{cx + 4:.1f}" y="{cy - rad + 8:.1f}" font-family="ui-monospace,Consolas,monospace" font-size="7.5" fill="#4ade80">x[n+{d}]</text>'
         f'<polyline points="{poly}" fill="none" stroke="#22c55e" stroke-width="3.2" opacity="0.22" stroke-linejoin="round"/>'
         f'<polyline points="{poly}" fill="none" stroke="#86efac" stroke-width="1.2" opacity="0.92" stroke-linejoin="round"/>'
         f'<text x="{cx:.1f}" y="22" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="700" fill="#86efac">{st}</text>'
